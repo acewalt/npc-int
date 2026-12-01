@@ -20,18 +20,19 @@
  }
  class World{
   constructor(random=Math.random){this.random=random;this.reset();}
-  reset(){this.age=0;this.position={x:0,z:0};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];}
-  snapshot(){return {age:this.age,position:{...this.position},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.goal,activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
+  reset(){this.age=0;this.position={x:0,z:0};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;}
+  snapshot(){return {age:this.age,position:{...this.position},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
   emit(type,data){this.events.push({type,age:this.age,...data});}
   drain(){return this.events.splice(0);}
   pickTarget(id){if(id)return places.find(p=>p.id===id);
     return places.filter(p=>Math.hypot(p.x-this.position.x,p.z-this.position.z)>.7).sort((a,b)=>(this.visits[a.id]||0)-(this.visits[b.id]||0)||a.id.localeCompare(b.id))[0]||places[0];}
-  start(kind,source="auto",targetId){
+  start(kind,source="auto",targetId,planned=false){
     if(!["walk","run","jump","dance","rest","observe"].includes(kind))return false;
-    if(this.task)this.emit("interrupted",{kind:this.task.kind,source:this.task.source});
     const target=kind==="walk"||kind==="run"?this.pickTarget(targetId):null;
     if((kind==="walk"||kind==="run")&&!target)return false;
-    this.task={kind,source,target,elapsed:0,initialEnergy:this.energy,duration:{jump:2,dance:6,rest:7,observe:4}[kind]||0};
+    if(!planned&&this.activeGoal)this.finishGoal("interrupted","Actividad alternativa");
+    if(this.task)this.emit("interrupted",{kind:this.task.kind,source:this.task.source});
+    this.task={kind,source,target,planned,elapsed:0,initialEnergy:this.energy,duration:{jump:2,dance:6,rest:7,observe:4}[kind]||0};
     this.goal=target?"Llegar a "+target.label:({jump:"Probar un salto",dance:"Moverme al ritmo",rest:"Recuperar energía",observe:"Examinar el entorno"})[kind];
     this.emit("start",{kind,source,target:target?.label||null});return true;
   }
@@ -42,6 +43,11 @@
     const reward=t.target?1/(this.visits[t.target.id]||1):t.kind==="rest"?clamp((this.energy-t.initialEnergy)*4,0,1):t.kind==="observe"?.65:.55;
     this.preferences[t.kind]=clamp(this.preferences[t.kind]*.84+reward*.16,.12,.95);
     this.recent.push(t.kind);if(this.recent.length>5)this.recent.shift();
+    this.recordOutcome(t);
+    if(t.planned&&this.activeGoal){
+      this.activeGoal.cursor++;
+      if(this.activeGoal.cursor>=this.activeGoal.steps.length)this.finishGoal("completed","Plan ejecutado");
+    }
     this.task=null;this.goal="Elegir mi próxima actividad";this.next=this.age+.5+this.random()*1.3;}
   step(dt,context={}){
     dt=clamp(Number(dt)||0,0,.25);if(!dt)return this.snapshot();
@@ -60,11 +66,105 @@
     }else{
       this.energy=clamp(this.energy+dt*.008,0,1);
       if(context.autonomous!==false&&this.age>=this.next){
-        const candidates=this.rank(context);
-        if(candidates.length){const best=candidates[0];this.lastDecision={kind:best.kind,score:best.score,reason:best.reason,age:this.age};this.start(best.kind,"auto");}
+        this.deliberate(context);
       }
     }
     return this.snapshot();
+  }
+  nearby(){return places.find(p=>Math.hypot(p.x-this.position.x,p.z-this.position.z)<.18)||null;}
+  recordOutcome(t){
+    const cost=t.initialEnergy-this.energy;
+    const stat=this.actionMemory[t.kind]||{count:0,meanCost:0,meanDuration:0};
+    stat.count++;stat.meanCost+=(cost-stat.meanCost)/stat.count;stat.meanDuration+=(t.elapsed-stat.meanDuration)/stat.count;
+    this.actionMemory[t.kind]=stat;
+    const p=t.target||this.nearby();
+    if(p){
+      const m=this.siteMemory[p.id]||{arrivals:0,observations:0,lastSeen:0,meanTravelCost:0,meanRestGain:0,rests:0};
+      if(t.target){m.arrivals++;m.meanTravelCost+=(cost-m.meanTravelCost)/m.arrivals;}
+      if(t.kind==="observe")m.observations++;
+      if(t.kind==="rest"){m.rests++;m.meanRestGain+=(-cost-m.meanRestGain)/m.rests;}
+      m.lastSeen=this.age;this.siteMemory[p.id]=m;
+    }
+  }
+  finishGoal(status,reason){
+    const g=this.activeGoal;if(!g)return;
+    const result={id:g.id,key:g.key,label:g.label,status,reason,completedSteps:g.cursor,totalSteps:g.steps.length,age:this.age,energyChange:this.energy-g.initialEnergy};
+    this.goalLog.push(result);if(this.goalLog.length>60)this.goalLog.shift();
+    this.emit("goal-result",{...result});this.activeGoal=null;
+  }
+  proposeGoals(context={}){
+    const available=k=>!context.available||context.available.includes(k);
+    const move=available("walk")?"walk":available("run")?"run":null;
+    const current=this.nearby(), out=[], risk=clamp(Number(context.drives?.amenaza)||0,0,1);
+    const recent=this.goalLog.slice(-6);
+    const add=(key,label,reason,score,steps)=>{
+      if(!steps.length||steps.some(s=>!available(s.kind)))return;
+      const repetition=recent.filter(g=>g.key===key).length;
+      out.push({key,label,reason,score:score-.18*repetition,steps});
+    };
+    const go=p=>current?.id===p.id?[]:move?[{kind:move,target:p.id}]:null;
+    for(const p of places){
+      const m=this.siteMemory[p.id], route=go(p);
+      if(!route)continue;
+      const distance=Math.hypot(p.x-this.position.x,p.z-this.position.z);
+      const observed=m?.observations||0;
+      if(available("observe"))add("inspect:"+p.id,(observed?"Volver a examinar ":"Conocer ")+p.label,
+        observed?"Contrastar con una experiencia anterior":"Lugar todavía no examinado",
+        .45+.45*this.curiosity+(observed?Math.min(.30,(this.age-m.lastSeen)/180):.42)-.055*distance-.15*risk,
+        [...route,{kind:"observe"}]);
+      if(available("rest")&&this.energy<.73)add("rest:"+p.id,"Recuperarme en "+p.label,
+        "Necesidad de energía y coste de desplazamiento",
+        .25+1.5*(1-this.energy)+.30*(m?.meanRestGain||0)-.15*distance+.3*risk,[...route,{kind:"rest"}]);
+    }
+    // An experiment is generated by combining reachable places with previous outcomes.
+    const known=places.filter(p=>(this.siteMemory[p.id]?.observations||0)>0);
+    if(move&&available("observe")&&this.energy>.55){
+      for(const a of known)for(const b of known){
+        if(a.id===b.id)continue;
+        const route=go(a);
+        const ma=this.siteMemory[a.id],mb=this.siteMemory[b.id];
+        add("compare:"+a.id+":"+b.id,"Comparar "+a.label+" y "+b.label,
+          "Contrastar lugares ya conocidos mediante nuevas observaciones",
+          .64+.22*this.curiosity+.12*Math.abs(ma.meanTravelCost-mb.meanTravelCost)-.055*Math.hypot(a.x-this.position.x,a.z-this.position.z)-.25*risk,
+          [...route,{kind:"observe"},{kind:move,target:b.id},{kind:"observe"}]);
+      }
+    }
+    if(available("rest"))add("recover","Recuperar energía aquí","Energía disponible",.18+1.6*(1-this.energy)+.45*risk,[{kind:"rest"}]);
+    for(const k of ["dance","jump","run"]){
+      if(!available(k)||this.energy<.55)continue;
+      const stat=this.actionMemory[k];
+      add("practice:"+k,"Experimentar: "+labels[k].toLowerCase(),stat?"Repetir una habilidad y comprobar su coste":"Probar una capacidad todavía poco conocida",
+        .42+.25*this.preferences[k]+(stat?.count?0:.20)-.5*Math.max(0,stat?.meanCost||0)-.25*risk,
+        [{kind:k},{kind:"observe"}].filter(s=>available(s.kind)));
+    }
+    return out.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
+  }
+  deliberate(context={}){
+    const available=k=>!context.available||context.available.includes(k);
+    const risk=clamp(Number(context.drives?.amenaza)||0,0,1);
+    if(this.activeGoal){
+      const step=this.activeGoal.steps[this.activeGoal.cursor];
+      if(!step||!available(step.kind))this.finishGoal("interrupted","Capacidad no disponible");
+      else if((this.energy<.30||risk>.85)&&step.kind!=="rest")this.finishGoal("interrupted","Necesidad urgente");
+    }
+    if(!this.activeGoal){
+      const choices=this.proposeGoals(context);
+      const urgent=(this.energy<.30||risk>.85)&&available("rest");
+      const best=urgent?{key:"recover",label:"Recuperar energía aquí",reason:"Necesidad urgente",score:2,steps:[{kind:"rest"}]}:choices[0];
+      if(best){
+        this.activeGoal={...best,id:++this.goalSerial,cursor:0,created:this.age,initialEnergy:this.energy};
+        this.emit("goal-created",{id:this.goalSerial,label:best.label,reason:best.reason,steps:best.steps.map(s=>({...s}))});
+      }
+    }
+    if(this.activeGoal){
+      const g=this.activeGoal,step=g.steps[g.cursor];
+      this.lastDecision={kind:step.kind,target:step.target||null,score:g.score,reason:g.reason,goal:g.label,step:g.cursor+1,total:g.steps.length,age:this.age};
+      if(!this.start(step.kind,"auto",step.target,true))this.finishGoal("failed","No se pudo iniciar la acción");
+      return;
+    }
+    const best=this.rank(context)[0];
+    if(best){this.lastDecision={kind:best.kind,score:best.score,reason:best.reason,age:this.age};this.start(best.kind,"auto");}
+    else this.next=this.age+1;
   }
   rank(context={}){
     const d=context.drives||{},v=k=>clamp(Number(d[k])||0,0,1),risk=v("amenaza");
@@ -85,7 +185,7 @@
     if(!this.task)return 0;
     const t=this.task;
     const remaining=t.target?Math.hypot(t.target.x-this.position.x,t.target.z-this.position.z)/(t.kind==="run"?1.65:.82):Math.max(0,t.duration-t.elapsed);
-    return clamp(.35+.22*this.preferences[t.kind]+(remaining<1.5?.23:0)+(t.kind==="rest"&&this.energy<.35?.28:0),0,1);
+    return clamp(.35+(this.activeGoal?.steps.length>1?.08:0)+.22*this.preferences[t.kind]+(remaining<1.5?.23:0)+(t.kind==="rest"&&this.energy<.35?.28:0),0,1);
   }
   consider(kind="talk",context={}){
     const d=context.drives||{},social=clamp(Number(d.social)||0,0,1);
