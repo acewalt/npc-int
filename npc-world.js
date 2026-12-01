@@ -83,8 +83,14 @@
  {x:-6,z:-7.02,hx:.53,hz:.19},{x:6,z:-7.02,hx:.6,hz:.35}
  ];
  obstacles.push(...furnitureBounds.map(o=>({...o,furniture:true})));
+ const auxiliaryBounds=[
+ {x:11.55,z:-1.65,hx:.35,hz:.325},{x:-12.55,z:-2.85,hx:.35,hz:.325},{x:11.55,z:-10.15,hx:.35,hz:.325},
+ {x:-1.5,z:15,hx:.325,hz:.325},{x:3.95,z:14.7,hx:.26,hz:.24},{x:6.05,z:14.7,hx:.26,hz:.24},{x:5,z:15.55,hx:.24,hz:.26},
+ {x:-5.7,z:15.35,hx:.85,hz:.43},{x:-6.4,z:14.35,hx:.31,hz:.30},{x:-7.2,z:-13.2,hx:.375,hz:.35},{x:7.5,z:-7.7,hx:.575,hz:.31},
+ {x:14,z:-13.8,hx:.55,hz:1.05},{x:9,z:10.2,hx:.55,hz:.375},{x:6,z:4.5,hx:.6,hz:.36}
+ ];obstacles.push(...auxiliaryBounds.map(o=>({...o,furniture:true})));
 
- const clear=(a,b,padding=.35)=>!obstacles.some(o=>{
+ const clear=(a,b,padding=.35)=>[a,b].every(p=>Math.abs(p.x)<=BOUNDS&&Math.abs(p.z)<=BOUNDS)&&!obstacles.some(o=>{
    let lo=0,hi=1;for(const [axis,half] of [["x",o.hx+padding],["z",o.hz+padding]]){
     const delta=b[axis]-a[axis],min=o[axis]-half,max=o[axis]+half;
     if(Math.abs(delta)<1e-8){if(a[axis]<min||a[axis]>max)return false;}
@@ -419,16 +425,16 @@
   residentFarmChoice(person){
     const f=this.farm;
     if(this.communityEnabled&&person.privateFood&&person.hunger>.5){person.privateFood--;person.hunger=clamp(person.hunger-.74,0,1);person.foodEaten++;f.eaten++;return null;}
-    if(person.hunger>.55&&this.farmAction("meal"))return "meal";
+    if(person.hunger>.55&&this.farmAction("meal")&&this.canReserve("meal",person.id))return "meal";
     if(person.fatigue>(this.dayState().phase==="Noche"?.40:.66))return this.communityEnabled?person.home:"bunk";
-    if(person.energy<.50)return "seat";
-    if(person.hygiene>.66)return "wash";if(person.laundry>.68)return "laundry";
-    if(f.meals<4&&this.farmAction("kitchen"))return "kitchen";
-    if(f.seeds<2&&f.plots.some(p=>p.stage==="empty"))return "seeds";
+    if(person.energy<.50&&this.canReserve("seat",person.id))return "seat";
+    if(person.hygiene>.66&&this.canReserve("wash",person.id))return "wash";if(person.laundry>.68&&this.canReserve("laundry",person.id))return "laundry";
+    if(f.meals<4&&this.farmAction("kitchen")&&this.canReserve("kitchen",person.id))return "kitchen";
+    if(f.seeds<2&&f.plots.some(p=>p.stage==="empty")&&this.canReserve("seeds",person.id))return "seeds";
     const available=f.plots.filter(p=>this.farmAction(p.id)&&(!this.residents.some(other=>other!==person&&other.activity===p.id))&&this.task?.object?.id!==p.id);
     available.sort((a,b)=>(b.stage==="ready")-(a.stage==="ready")||b.growth-a.growth);
     if(available.length&&(f.meals+f.produce<18||available[0].stage!=="empty"))return available[0].id;
-    if(person.boredom>.68&&f.meals+f.produce>=5)return "tv";
+    if(person.boredom>.68&&f.meals+f.produce>=5&&this.canReserve("tv",person.id))return "tv";
     return null;
   }
   tickHabitat(dt){
@@ -447,7 +453,7 @@
         }
       }
       if(person.path.length){const p=person.path[0],dx=p.x-person.position.x,dz=p.z-person.position.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.66);if(d>0){person.position.x+=dx/d*move;person.position.z+=dz/d*move;}person.energy=clamp(person.energy-dt*.007,0,1);if(d<=move+.001){person.position={...p};person.path.shift();if(!person.path.length){person.visits[person.goal]=(person.visits[person.goal]||0)+1;person.next=this.age+12;if(person.activity)person.actionUntil=this.age+(person.activity===person.home?22:person.activity==="community"?7:person.activity==="hobby"?12:objects.find(o=>o.id===person.activity)?.duration||3);}}}
-      else{person.energy=clamp(person.energy+dt*.018,0,1);if(this.age>=person.next&&!person.activity){const farmId=this.farmEnabled?(person.thirst>.68?"drink":this.residentFarmChoice(person)):null;
+      else{person.energy=clamp(person.energy+dt*.018,0,1);if(this.age>=person.next&&!person.activity){const farmId=this.farmEnabled?(person.thirst>.68&&this.canReserve("water",person.id)?"drink":this.residentFarmChoice(person)):null;
       if(farmId&&this.canReserve(farmId==="drink"?"water":farmId,person.id)){const o=objects.find(o=>o.id===(farmId==="drink"?"water":farmId)),loc=places.find(p=>p.id===(farmId===person.home?person.home:o?.place)),path=loc&&route(person.position,loc);if(path){person.activity=farmId;person.farmVerb=this.farmAction(farmId);person.goal=loc.id;person.path=path;person.actionUntil=this.age+(o?.duration||22);person.next=this.age+2;continue;}}
       if(this.communityEnabled&&this.socialComfort(person.id)){
         const job=this.communityChoice(person.id);
@@ -641,9 +647,12 @@
     }
     return out.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
   }
+  urgentNeed(){if(!this.farmEnabled)return null;if(this.needs.thirst>.83)return "water";if(this.needs.hunger>.83&&this.farmAction("meal"))return "meal";if(this.needs.fatigue>.82)return "bed";return null;}
   deliberate(context={}){
     const available=k=>k==="interact"?!!context.available?.includes(k):!context.available||context.available.includes(k);
     const risk=clamp(Number(context.drives?.amenaza)||0,0,1);
+    const need=this.urgentNeed();
+    if(this.activeGoal&&need&&this.canReserve(need)&&available("interact")&&!this.activeGoal.steps.slice(this.activeGoal.cursor).some(s=>s.object===need)&&this.energy>.30)this.finishGoal("interrupted","Prioridad vital: "+need);
     if(this.activeGoal){
       const step=this.activeGoal.steps[this.activeGoal.cursor];
       if(!step||!available(step.kind))this.finishGoal("interrupted","Capacidad no disponible");
@@ -653,7 +662,8 @@
       const choices=this.proposeGoals(context);
       const urgent=(this.energy<.30||risk>.85)&&available("rest");
       let best=urgent?{key:"recover",label:"Recuperar energía aquí",reason:"Necesidad urgente",score:2,steps:[{kind:"rest"}]}:choices[0];
-      if(!urgent&&this.advice){const choice=choices.find(c=>c.key===this.advice.key);if(choice&&this.age-this.advice.age<25&&choice.score>=((choices[0]?.score||0)-.35)){best=choice;this.lastAdvice={key:choice.key,age:this.age};}this.advice=null;}
+      if(!urgent&&need&&this.canReserve(need)&&available("interact")){const obj=objects.find(o=>o.id===need),p=places.find(p=>p.id===obj.place),move=available("walk")?"walk":available("run")?"run":null;if(move||this.nearby()?.id===p.id)best={key:"vital:"+need,label:"Atender "+obj.name,reason:"Necesidad vital prioritaria",score:4,steps:[...(this.nearby()?.id===p.id?[]:[{kind:move,target:p.id}]),{kind:"interact",object:need}]};}
+      if(!urgent&&!need&&this.advice){const choice=choices.find(c=>c.key===this.advice.key);if(choice&&this.age-this.advice.age<25&&choice.score>=((choices[0]?.score||0)-.35)){best=choice;this.lastAdvice={key:choice.key,age:this.age};}this.advice=null;}
       if(!urgent&&!best&&available("interact")&&this.achievements.length===projects.length){this.goal="Tiempo libre";if(this.age-this.lastReflection>90){this.lastReflection=this.age;this.reflection="Mis proyectos están terminados. No necesito inventarme otra tarea ahora; esperaré hasta que cambie algo.";this.emit("reflection",{description:this.reflection});}this.next=this.age+8;return;}
       if(best){
         this.activeGoal={...best,id:++this.goalSerial,cursor:0,created:this.age,initialEnergy:this.energy};
