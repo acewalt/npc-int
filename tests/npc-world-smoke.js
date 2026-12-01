@@ -124,3 +124,17 @@ for(const neuralEnabled of [false,true]){
 assert.equal(W.intent("Nia, ve a tu cuarto").target,"cuarto");
 assert.equal(W.intent("duerme").object,"bed");
 console.log("Personal room, irreversible project stages and conversation recall OK");
+
+for(const seed of [.2,.6,.9]){
+ const w=new W.World(()=>seed),ctx={autonomous:true,available:["walk","run","rest","observe","interact","dance","jump"],compact:true};
+ let finished=false,after=0,repeated=0;
+ for(let i=0;i<36000;i++){
+   w.step(.1,ctx);
+   for(const e of w.drain())if(finished&&e.type==="goal-result"){after++;if(e.key.startsWith("compare:")||e.key.startsWith("practice:"))repeated++;}
+   if(w.achievements.length===3)finished=true;
+ }
+ assert.ok(finished);assert.ok(after>0);assert.equal(repeated,0);
+ assert.ok(w.quietTime>250);
+ assert.ok(W.clear(w.position,w.position));
+}
+console.log("Post-project quiet time and reduced routine repetition OK");
