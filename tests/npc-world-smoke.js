@@ -237,3 +237,17 @@ assert.equal(interior.decorChoice("luma"),"art");assert.ok(!interior.installDeco
 const home=W.places.find(p=>p.id==="lumaHome");interior.residents[0].position={x:home.x,z:home.z};assert.ok(interior.installDecor("luma","art"));assert.equal(interior.lifeMind("luma").credits,0);assert.ok(!interior.installDecor("luma","art"));assert.equal(interior.lifeMind("luma").decor.length,1);
 const reloadInterior=new W.World();assert.ok(reloadInterior.restore(JSON.parse(JSON.stringify(interior.save()))));assert.equal(reloadInterior.lifeMind("luma").decor[0],"art");
 console.log("Personal furnishing purchases require credits, proximity and persist OK");
+
+const queued=new W.World(()=>.5);queued.avoidanceEnabled=true;
+queued.position={x:0,z:-1.2};queued.residents[0].position={x:0,z:0};queued.residents[1].position={x:3,z:0};
+assert.ok(queued.start("walk","test","centro"));
+const waitStart={...queued.position};for(let j=0;j<80;j++){queued.step(.1,{avoidance:true,autonomous:false});assert.equal(queued.position.x,waitStart.x);assert.equal(queued.position.z,waitStart.z);}
+assert.ok(queued.task.waitSince!=null);assert.equal(queued.speed,0);
+queued.residents[0].position={x:3,z:-2};for(let j=0;j<80&&queued.task;j++)queued.step(.1,{avoidance:true,autonomous:false});
+assert.ok(Math.hypot(queued.position.x,queued.position.z)<.02);
+queued.position={x:0,z:-1.2};queued.residents[0].position={x:0,z:0};assert.ok(queued.start("walk","test","centro"));for(let j=0;j<140;j++)queued.step(.1,{avoidance:true,autonomous:false});
+assert.equal(queued.task,null);assert.ok(!queued.siteAvailable("nia","centro"));assert.ok(!queued.start("walk","test","centro"));queued.age+=36;assert.ok(queued.siteAvailable("nia","centro"));
+const socialRoute=queued.socialApproach("nia",queued.residents[0].position);assert.ok(socialRoute);const end=socialRoute.at(-1);assert.ok(Math.abs(Math.hypot(end.x,end.z)-1.05)<.001);
+for(const [x,z] of W.trees)assert.ok(!W.clear({x,z},{x,z},0));
+for(const [x,z] of [[5,13.85],[-7.4,-7.2],[13.7,-1.15],[0,-7.3],[5,14.7],[-1.9,1.35]])assert.ok(!W.clear({x,z},{x,z},0));
+console.log("Occupied waypoint: stationary wait, release, timeout, cooldown, social offset and furniture/tree colliders OK");
