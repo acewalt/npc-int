@@ -10,14 +10,15 @@
   function saveLife(){try{localStorage.setItem(LIFE_KEY,JSON.stringify({...world.save(),modelFacing}));lifeStorage="local";return true;}catch{lifeStorage="no disponible";return false;}}
   window.addEventListener("pagehide",saveLife);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)saveLife();});
-  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null,dayLight=null,nightSky=null;
+  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null,dayLight=null,nightSky=null,planningJob=null,lastPlanning=0;
+  const residentMeshes=new Map(),stationMeshes=new Map(),labels3D=[];
   const DEFAULT_FBX="NPC.fbx";
   const FBX_CANDIDATES=[DEFAULT_FBX,"npc.fbx"];
   host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / HÁBITAT</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar cuerpo</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><button data-map type="button">Vista general</button><button data-room type="button">Cuarto</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-contact" role="status" data-contact>Disponible</div><canvas class="npc-minimap" width="180" height="180" aria-label="Mapa del hábitat"></canvas><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
   const $=s=>host.querySelector(s);
   const stage=$(".npc-avatar-stage"), bubble=$(".npc-avatar-bubble"), placeholder=$(".npc-avatar-placeholder"), status=$(".npc-avatar-status"), info=$(".npc-avatar-info"), list=$("select"), file=$('input[type="file"]'), time=$("[data-time]"), duration=$("[data-duration]"), autoButton=$("[data-auto]"), playButton=$("[data-play]"), loop=$("[data-loop]");
   const panel=document.createElement("aside");panel.className="nia-inspector";
-  panel.innerHTML='<header><strong>Estado de NIA</strong><span data-life-age>0 s</span></header><div class="nia-tabs" role="tablist" aria-label="Estado interno"><button type="button" role="tab" aria-selected="true" data-tab="mind">Mente</button><button type="button" role="tab" aria-selected="false" data-tab="world">Mundo</button><button type="button" role="tab" aria-selected="false" data-tab="projects">Proyectos</button><button type="button" role="tab" aria-selected="false" data-tab="journal">Diario</button></div><section data-panel="mind"><div class="nia-meters"></div><h4>Plan actual</h4><p data-reason></p><ol data-plan></ol><h4>Experiencia acumulada</h4><p data-inventory></p></section><section data-panel="world" hidden><h4>Estaciones del hábitat</h4><div data-objects></div></section><section data-panel="projects" hidden><h4>Propósito personal</h4><p data-purpose></p><p data-reflection></p><div data-projects></div></section><section data-panel="journal" hidden><h4>Descubrimientos</h4><div data-findings></div><h4>Experiencias recientes</h4><div data-journal></div><h4>Conversaciones recordadas</h4><div data-episodes></div></section>';
+  panel.innerHTML='<header><strong>Estado de NIA</strong><span data-life-age>0 s</span></header><div class="nia-tabs" role="tablist" aria-label="Estado interno"><button type="button" role="tab" aria-selected="true" data-tab="mind">Mente</button><button type="button" role="tab" aria-selected="false" data-tab="world">Mundo</button><button type="button" role="tab" aria-selected="false" data-tab="projects">Proyectos</button><button type="button" role="tab" aria-selected="false" data-tab="residents">Residentes</button><button type="button" role="tab" aria-selected="false" data-tab="journal">Diario</button></div><section data-panel="mind"><div class="nia-meters"></div><h4>Plan actual</h4><p data-reason></p><ol data-plan></ol><h4>Experiencia acumulada</h4><p data-inventory></p></section><section data-panel="world" hidden><h4>Estaciones del hábitat</h4><div data-objects></div></section><section data-panel="projects" hidden><h4>Propósito personal</h4><p data-purpose></p><p data-reflection></p><div data-projects></div></section><section data-panel="residents" hidden><h4>Habitantes del mundo</h4><div data-residents></div><h4>Personalidad adaptativa</h4><div data-traits></div><h4>Acontecimientos</h4><div data-incidents></div></section><section data-panel="journal" hidden><h4>Descubrimientos</h4><div data-findings></div><h4>Experiencias recientes</h4><div data-journal></div><h4>Conversaciones recordadas</h4><div data-episodes></div></section>';
   host.parentElement.append(panel);
   const inspectToggle=document.createElement("button");inspectToggle.type="button";inspectToggle.textContent="Mente / chat";inspectToggle.className="nia-inspect-toggle";inspectToggle.setAttribute("aria-pressed","false");host.querySelector(".npc-avatar-head").append(inspectToggle);inspectToggle.addEventListener("click",()=>{const active=host.parentElement.classList.toggle("inspect-mode");inspectToggle.setAttribute("aria-pressed",String(active));});
   const debugBtn=document.getElementById("nia-debug");debugBtn?.addEventListener("click",()=>{const active=transcript.classList.toggle("show-debug");debugBtn.setAttribute("aria-pressed",String(active));});
@@ -32,6 +33,7 @@
     const size=canvas.width, scale=size/(W.BOUNDS*2+1), pos=(x,z)=>[size/2+x*scale,size/2+z*scale];
     ctx.clearRect(0,0,size,size);ctx.fillStyle="#122333";ctx.fillRect(0,0,size,size);
     ctx.fillStyle="#33495a";for(const o of W.obstacles){const [x,y]=pos(o.x-o.hx,o.z-o.hz);ctx.fillRect(x,y,o.hx*2*scale,o.hz*2*scale);}
+    for(const person of s.residents){const [x,y]=pos(person.position.x,person.position.z);ctx.fillStyle=person.id==="luma"?"#e5a9cf":"#e6bc75";ctx.fillRect(x-3,y-3,6,6);}
     for(const p of W.places){const [x,y]=pos(p.x,p.z);ctx.fillStyle=s.siteMemory[p.id]?.observations?"#70e0be":"#7394ac";ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();}
     if(s.route.length){ctx.strokeStyle="#f3c682";ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(...pos(s.position.x,s.position.z));for(const p of s.route)ctx.lineTo(...pos(p.x,p.z));ctx.stroke();ctx.setLineDash([]);}
     const [x,y]=pos(s.position.x,s.position.z);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.sin(s.yaw)*11,y+Math.cos(s.yaw)*11);ctx.stroke();
@@ -61,6 +63,9 @@
     for(const o of W.objects){const m=s.objectMemory[o.id];objRows.get(o.id).textContent=m?"Usos: "+m.uses+" · efecto último: "+Math.round(m.effect*100)+"%":"Aún no utilizado";}
     const journal=q("[data-journal]");journal.replaceChildren();for(const e of s.journal.slice(-12).reverse()){const p=document.createElement("p");p.textContent=Math.floor(e.age)+" s · "+e.text;journal.append(p);}
     drawMap(s);
+    q("[data-residents]").textContent=s.residents.map(p=>p.name+" · "+p.role+" · confianza "+Math.round(p.trust*100)+"% · encuentros "+p.meetings+" · "+(p.goal?W.places.find(x=>x.id===p.goal)?.label:"en reposo")).join("\n");
+    q("[data-traits]").textContent=Object.entries(s.traits).map(([k,v])=>({curiosity:"Curiosidad",patience:"Paciencia",cooperation:"Cooperación",confidence:"Confianza"}[k]||k)+" "+Math.round(v*100)+"%").join(" · ");
+    q("[data-incidents]").textContent=s.incidents.slice(-8).reverse().map(i=>W.objects.find(o=>o.id===i.object)?.name+" · "+(i.status==="open"?"avería pendiente":"reparado")).join("\n")||"Sin incidencias.";
   }
   updatePanel(world.snapshot());
   let THREE, FBXLoader, OrbitControls, renderer, scene, camera, controls, mixer, body, model, head, clips=[], current=null, generation=0, automatic=true, paused=false, timer=0, latest="", speechUntil=0, waitingUntil=0, autoState="idle", rigHeight=1.8, resizeObserver;
@@ -122,7 +127,7 @@
         if(now>=speechUntil&&!replyPending){bubble.hidden=true;bx=by=null;}
         else if(!replyPending&&!bubble.hidden&&now>=pageAt&&pageIndex<pages.length-1){pageIndex++;showPage(now);}
         if(current){time.value=String(current.time);duration.textContent=current.time.toFixed(2)+" / "+current.getClip().duration.toFixed(2)+" s"}
-        controls.update();scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);anchor(dt);renderer.render(scene,camera);
+        controls.update();scene.updateMatrixWorld(true);updateEmbodiment();camera.updateMatrixWorld(true);anchor(dt);renderer.render(scene,camera);
       }
       requestAnimationFrame(frame);
     })().catch(e=>{initPromise=null;throw e});
@@ -143,13 +148,24 @@
       const pad=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.04,40),new THREE.MeshStandardMaterial({color:colors[i],roughness:.9}));pad.position.set(p.x,.003,p.z);scene.add(pad);
       const canvas=document.createElement("canvas");canvas.width=512;canvas.height=96;const ctx=canvas.getContext("2d");ctx.fillStyle="#152836";ctx.fillRect(0,0,512,96);ctx.fillStyle="#f1f5f9";ctx.font="bold 32px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(p.label,256,48);
       const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
-      const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false}));sprite.position.set(p.x,.45,p.z);sprite.scale.set(2.05,.38,1);scene.add(sprite);
+      const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false}));sprite.position.set(p.x,.16,p.z);sprite.scale.set(1.32,.25,1);scene.add(sprite);labels3D.push({sprite,p});
     });
+    const cyl=(x,y,z,rt,rb,h,color)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),new THREE.MeshStandardMaterial({color,roughness:.7}));m.position.set(x,y,z);scene.add(m);return m;};
     for(const o of W.objects){
-      const p=W.places.find(p=>p.id===o.place),color=colors[W.places.indexOf(p)];
-      // Icons represent functional stations, not physical graspable props.
-      const g=o.type==="drink"?new THREE.SphereGeometry(.26,16,12):o.type==="study"?new THREE.BoxGeometry(.5,.34,.12):o.type==="tend"?new THREE.ConeGeometry(.3,.55,8):o.type==="build"?new THREE.BoxGeometry(.44,.44,.44):o.type==="play"?new THREE.TorusGeometry(.25,.09,10,24):new THREE.OctahedronGeometry(.27);
-      const marker=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22}));marker.position.set(p.x,2.5,p.z);scene.add(marker);
+      const p=W.places.find(p=>p.id===o.place),color=colors[W.places.indexOf(p)],z=p.z-.72,x=p.x;
+      if(o.id==="water"){cyl(x,.15,z,.46,.5,.3,0x7795a3);cyl(x,.31,z,.41,.41,.04,0x4db9df);cyl(x,.55,z,.07,.13,.5,0x8da8b2);cyl(x,.79,z,.14,.08,.11,0x6fb8d2);}
+      else if(o.id==="book"){box(x,.48,z,.95,.96,.27,0x8c6748);for(let j=0;j<4;j++)box(x-.32+j*.19,.65,z+.16,.12,.32,.17,[0x92b8c9,0xc9a469,0x9e98cf,0x81a995][j]);}
+      else if(o.id==="workbench"||o.id==="sensor"){box(x,.75,z,.9,.12,.52,0x926d50);for(const dx of [-.36,.36])box(x+dx,.37,z,.13,.74,.16,0x485965);box(x,.91,z,.28,.2,.28,color);}
+      else if(o.id==="music"){box(x,.53,z,.55,1.06,.35,0x323d55);for(const y of [.35,.78])cyl(x,y,z+.18,.16,.16,.06,0x91a5b6).rotation.x=Math.PI/2;}
+      else if(o.id==="bench"){box(x,.43,z,.88,.13,.46,0x9b795e);for(const dx of [-.32,.32])box(x+dx,.2,z,.12,.4,.38,0x5b6d72);}
+      const indicator=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),new THREE.MeshStandardMaterial({color:0x72d6b0,emissive:0x72d6b0,emissiveIntensity:.5}));indicator.position.set(x,1.18,z);scene.add(indicator);stationMeshes.set(o.id,indicator);
+    }
+    for(const person of world.residents){
+      const group=new THREE.Group(),col=person.id==="luma"?0xc48ebc:0xc6a36d,mat=new THREE.MeshStandardMaterial({color:col});
+      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.55,4,12),mat);torso.position.y=.9;group.add(torso);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),mat);head.position.y=1.48;group.add(head);
+      const legs=[];for(const dx of [-.11,.11]){const leg=new THREE.Group();leg.position.set(dx,.65,0);const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.42,4,8),mat);limb.position.y=-.27;leg.add(limb);group.add(leg);legs.push(leg);}
+      const canvas=document.createElement("canvas");canvas.width=256;canvas.height=64;const ctx=canvas.getContext("2d");ctx.fillStyle="#182b39";ctx.fillRect(0,0,256,64);ctx.font="bold 30px system-ui";ctx.fillStyle="#edf4fa";ctx.textAlign="center";ctx.fillText(person.name,128,43);const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),depthWrite:false}));tag.position.y=1.95;tag.scale.set(.8,.2,1);group.add(tag);scene.add(group);residentMeshes.set(person.id,{group,legs});
     }
     // A roofless, furnished personal room. Interaction points remain on the free aisle.
     box(7.25,.018,0,2.35,.06,3.95,0x9a806c);
@@ -167,6 +183,19 @@
     roomAtlas=box(8.05,.72,-.78,.28,.07,.38,0x527d9e);roomAtlas.visible=false;
     roomPlant=new THREE.Group();roomPlant.position.set(-6.8,.25,5.4);scene.add(roomPlant);const pot=new THREE.Mesh(new THREE.CylinderGeometry(.18,.12,.28,12),new THREE.MeshStandardMaterial({color:0x9a6f50}));roomPlant.add(pot);const leaf=new THREE.Mesh(new THREE.ConeGeometry(.33,.8,12),new THREE.MeshStandardMaterial({color:0x639b62}));leaf.position.y=.48;roomPlant.add(leaf);
     for(const x of [-8.65,8.65])for(const z of [-7.5,-3,3,7.5]){box(x,.45,z,.22,.9,.22,0x79634e);const crown=new THREE.Mesh(new THREE.ConeGeometry(.32,.85,8),new THREE.MeshStandardMaterial({color:0x739477}));crown.position.set(x,1.1,z);scene.add(crown);}
+  }
+  function updateEmbodiment(){
+    for(const person of world.residents){const m=residentMeshes.get(person.id);if(!m)continue;const dx=person.position.x-m.group.position.x,dz=person.position.z-m.group.position.z;if(Math.hypot(dx,dz)>.001)m.group.rotation.y=Math.atan2(dx,dz);m.group.position.set(person.position.x,0,person.position.z);const swing=person.path.length?Math.sin(world.age*8)*.45:0;m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;}
+    for(const [id,mesh] of stationMeshes){const fault=world.incidents.some(i=>i.object===id&&i.status==="open");mesh.material.color.setHex(fault?0xf7a05b:0x72d6b0);mesh.material.emissive.setHex(fault?0xf7a05b:0x72d6b0);}
+    for(const {sprite,p} of labels3D)sprite.visible=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>3||camera.position.y>5;
+  }
+  function scheduleDeliberation(now,available){
+    const q=window.NpcIntQwenBrowser,neural=window.NpcIntNeuralWeb?.state;
+    if(!neural?.enabled||neural.mode!=="qwen"||!q?.state?.ready||q.state.generating||activeTurn||queued||planningJob||!worldOn||now-lastPlanning<35000)return;
+    const candidates=world.proposeGoals({extended:true,available,drives:brain.drives}).slice(0,5);if(candidates.length<2)return;
+    lastPlanning=now;
+    const options=candidates.map((g,index)=>({index,goal:g.label,reason:g.reason}));
+    planningJob=Promise.resolve(q.generate([{role:"system",content:"Elige una opción realizable para NIA. Devuelve únicamente un número de 0 a "+(options.length-1)+". No inventes acciones."},{role:"user",content:JSON.stringify({energy:world.energy,needs:world.needs,traits:world.traits,options})}],{maxNewTokens:32,temperature:.2,doSample:false})).then(raw=>{const result=String(raw||"").replace(/<think>[\s\S]*?<\/think>/gi,"").trim();if(/^\d$/.test(result)){const chosen=candidates[Number(result)];if(chosen)world.offerAdvice(chosen.key);}}).catch(()=>{}).finally(()=>{planningJob=null;});
   }
   function availableActions(){return ["rest","observe","interact",...["walk","run"].filter(k=>locomotionClip(k)),...["dance","jump"].filter(k=>policy.chooseExact(clips,k))];}
   function contact(msg){if($("[data-contact]").textContent!==msg)$("[data-contact]").textContent=msg;const el=document.getElementById("nia-chat-status");if(el&&el.textContent!==msg)el.textContent=msg;}
@@ -224,7 +253,7 @@
     $("[data-goal]").textContent=snap.goal+(snap.plan?" · "+Math.min(snap.plan.cursor+1,snap.plan.steps.length)+"/"+snap.plan.steps.length:"");
     $("[data-world-status]").textContent=(task?W.labels[task.kind]:busy?"En conversación":"En reposo")+" · "+Math.floor(snap.age)+" s de vida";
     $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares observados "+Object.values(snap.siteMemory).filter(m=>m.observations>0).length+"/"+W.places.length+" · metas "+snap.goalHistory.filter(g=>g.status==="completed").length;
-    if(now-lastPanel>=300){lastPanel=now;updatePanel(world.snapshot());}
+    if(now-lastPanel>=300){lastPanel=now;updatePanel(world.snapshot());scheduleDeliberation(now,available);}
     if(attentive)$("[data-world-status]").textContent="Atendiendo · "+Math.floor(snap.age)+" s de vida";
     if(replyPending&&now>=waitingUntil){contact("Procesamiento prolongado · "+(queued?queued+" mensajes en espera":"esperando al motor"));}else if(!replyPending&&now>=speechUntil&&now>=attentionUntil&&!activeTurn)contact("Disponible");
   }
@@ -442,7 +471,7 @@
         try{brain.remember("world-interaction",String(text)+" → "+reply,.48);}catch{}
         print("npc",brain.identity.name+">",reply);
       }else{
-        try{await Promise.resolve(originalSend(text));}
+        try{if(planningJob)await planningJob;await Promise.resolve(originalSend(text));}
         catch(e){console.warn("NIA turn",e);}
         if(activeTurn?.id===id&&!activeTurn.answered){
           activeTurn.failed=true;print("npc",brain.identity.name+">","Recibí tu mensaje, pero no conseguí formular una respuesta fiable. "+world.describe());
