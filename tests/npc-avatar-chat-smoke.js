@@ -26,7 +26,17 @@ function setup(neural,saved){
  const result=factory(window,document,Observer,Element,localStorage,async()=>{throw Error("no WebGL in mock")},{now:()=>0},URL,{warn(){}},neural);
  return {...result,saved:()=>storage.get("npc-int.life.v1")};
 }
+
+async function testNlpWrapper(){
+  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../nlp-web.js"),"utf8");
+  const start=source.indexOf("  const previousSend=send;"),end=source.indexOf("  const oldCommand=command;",start);
+  const run=new Function("enabled", "let sent=[];const service={enabled};let send=async t=>{await Promise.resolve();sent.push('local:'+t);return 'local:'+t;};const brain={relation:{name:'Jugador'},identity:{name:'NIA'},hear:async t=>'nlp:'+t};const print=(kind,prefix,text)=>{if(kind==='npc')sent.push(text);};let command=()=>{};"+source.slice(start,end)+";return {send,sent};");
+  for(const enabled of [false,true]){const x=run(enabled);assert.equal(await x.send("hola"),(enabled?"nlp: ":"local: ").replace(" ","")+"hola");assert.equal(x.sent.length,1);}
+  console.log("NLP wrapper returns response promise and prints exactly once");
+}
+
 (async()=>{
+ await testNlpWrapper();
  for(const neural of [false,true]){
    const h=setup(neural);await Promise.all([h.send("primer mensaje"),h.send("segundo mensaje"),h.send("qué proyectos tienes")]);
    let s=h.world.snapshot();assert.equal(s.episodes.length,3);
@@ -39,6 +49,17 @@ function setup(neural,saved){
    const restored=setup(neural,h.saved());await restored.send("qué recuerdas de mi");
    assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("segundo mensaje"));
    assert.equal(restored.world.snapshot().episodes.length,5);
+   const before=restored.log.filter(x=>x.kind==="npc").length;
+   await restored.send("y la fuente de agua?");
+   assert.equal(restored.world.snapshot().episodes.at(-1).status,"answered");
+   assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("fuente de agua está en fuente"));
+   assert.equal(restored.log.filter(x=>x.kind==="npc").length,before+1);
+   assert.equal(restored.invocations.length,0);
+   await restored.send("ya la usaste?");
+   assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("Aún no lo he utilizado"));
+   await restored.send("qué ves?");
+   assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("campo de percepción"));
+
  }
  console.log("Avatar chat adapter: ordered turns, both mocked routes, failure and reload OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});
