@@ -170,3 +170,16 @@ quiet.objectMemory.water={uses:3,lastUsed:99,effect:.4};quiet.nextIncident=quiet
 assert.ok(quiet.missions.some(m=>m.incident===quiet.incidents[0].id));
 const checkAdvice=new W.World();assert.ok(checkAdvice.offerAdvice("not-a-real-goal"));checkAdvice.deliberate({available:["walk","rest"],extended:true});assert.notEqual(checkAdvice.activeGoal?.key,"not-a-real-goal");
 console.log("Wear-driven events and bounded planner advice OK");
+
+const farm=new W.World(()=>.3);farm.farmEnabled=true;
+assert.equal(farm.farmAction("crop1"),"Sembrar");assert.ok(farm.farmUse("crop1",farm));assert.equal(farm.farm.seeds,5);assert.equal(farm.farmAction("crop1"),null);
+for(let i=0;i<760;i++)farm.tickFarm(.1);
+assert.equal(farm.farmAction("crop1"),"Regar");assert.ok(farm.farm.plots[0].growth<1);assert.ok(farm.farmUse("crop1",farm));
+for(let i=0;i<760;i++)farm.tickFarm(.1);
+assert.equal(farm.farmAction("crop1"),"Cosechar");assert.ok(farm.farmUse("crop1",farm));assert.equal(farm.farm.produce,8);
+farm.needs.hunger=.9;assert.ok(farm.farmUse("meal",farm));assert.ok(farm.needs.hunger<.2);assert.equal(farm.farm.meals,4);
+assert.ok(farm.farmUse("kitchen",farm));assert.equal(farm.farm.meals,8);
+const simFarm=new W.World(()=>.4);for(let i=0;i<18000;i++){simFarm.step(.1,{extended:true,farm:true,autonomous:true,available:["walk","run","rest","observe","interact","dance","jump"],compact:true});simFarm.drain();}
+assert.ok(simFarm.farm.harvests>0);assert.ok(simFarm.farm.cooked>0);assert.ok(simFarm.farm.eaten>5);assert.ok(simFarm.residents.every(p=>p.foodEaten>0));assert.ok(simFarm.farm.seeds>=0&&simFarm.farm.meals>=0&&simFarm.farm.produce>=0);
+const reFarm=new W.World();assert.ok(reFarm.restore(JSON.parse(JSON.stringify(simFarm.save()))));assert.equal(reFarm.farm.harvests,simFarm.farm.harvests);assert.equal(reFarm.residents[0].foodEaten,simFarm.residents[0].foodEaten);
+console.log("Farm lifecycle, food consumption, residents, persistence OK");
