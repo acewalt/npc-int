@@ -16,16 +16,17 @@
    update(state,0,0,{walk:.82,run:1.65});return state;
   }catch(e){for(const m of materials.values())m.dispose();for(const sk of skeletons)sk.dispose();throw e;}
  }
- function update(s,dt,speed,gait,pose=null){
+ function update(s,dt,speed,gait,pose=null,clip=null){
+  if(clip&&pose)s.clips[pose]=clip;
   const desired=pose&&s.clips[pose]&&speed<.08?pose:speed>.08?(speed>1.2&&s.clips.run?"run":"walk"):"idle";
   const kind=s.clips[desired]?desired:s.clips.idle?"idle":s.clips.walk?"walk":s.clips.run?"run":null;
-  if(kind&&kind!==s.kind){
+  if(kind&&(kind!==s.kind||s.currentClip!==s.clips[kind])){
    const next=s.mixer.clipAction(s.clips[kind]),old=s.current;
    s.fading.delete(next);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
    if(old&&old!==next){old.crossFadeTo(next,.26,false);s.fading.set(old,s.mixer.time+.29);}
-   s.current=next;s.kind=kind;
+   s.current=next;s.kind=kind;s.currentClip=s.clips[kind];
   }
-  if(s.current){const rate=["idle","sit","talk"].includes(s.kind)?1:Math.max(.25,Math.min(1.35,speed/(gait[s.kind]||.82)));const old=s.current.getEffectiveTimeScale();s.current.setEffectiveTimeScale(old+(rate-old)*(1-Math.exp(-Math.max(0,dt)*12)));}
+  if(s.current){const rate=!["walk","run"].includes(s.kind)?1:Math.max(.25,Math.min(1.35,speed/(gait[s.kind]||.82)));const old=s.current.getEffectiveTimeScale();s.current.setEffectiveTimeScale(old+(rate-old)*(1-Math.exp(-Math.max(0,dt)*12)));}
   s.mixer.update(dt);
   for(const [action,end] of s.fading)if(s.mixer.time>=end){if(action!==s.current)action.stop();s.fading.delete(action);}
  }
