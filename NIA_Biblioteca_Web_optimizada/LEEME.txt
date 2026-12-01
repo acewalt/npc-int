@@ -1,0 +1,7 @@
+BIBLIOTECA NIA-01 — EDICIÓN WEB
+
+8 bibliotecas GLB con 595 objetos identificados individualmente por extras.assetId y nombre de nodo. Texturas y materiales duplicados se comparten dentro de cada biblioteca. El catálogo indica biblioteca y nodo.
+
+Cada biblioteca muestra sus objetos en cuadrícula para inspección. Para usar un objeto, clonar el nodo indicado y restablecer la posición del nodo contenedor a (0,0,0); no modificar la posición de sus hijos. No agregar toda la cuadrícula al mundo de NIA.
+
+El ejemplo asset-library.js ofrece carga bajo demanda y caché por biblioteca para Three.js. Debe integrarse en el juego; no modifica npc-int por sí mismo. Los modelos no traen interacciones físicas validadas. Consultar diagnostico.json y componente_revisar antes de usar piezas sueltas. Mantener los derechos/licencias de los paquetes originales.

@@ -1,0 +1,24 @@
+{
+  "total": 595,
+  "por_paquete": {
+    "Armchair": 23,
+    "Bath_Hygiene": 129,
+    "Chairs": 23,
+    "Deds_others": 41,
+    "Electronics_kitchen": 57,
+    "Entertainment": 29,
+    "Foods": 253,
+    "Interiors": 40
+  },
+  "triangulos": 112263,
+  "texturas_faltantes": [],
+  "componentes_revisar": 32,
+  "avisos": [
+    "Bath_Hygiene: Plastic_03.jpg → Plastic_03.png (extensión alternativa)",
+    "Bath_Hygiene: malla vacía Cylinder.082"
+  ],
+  "glb_individuales_importados": 595,
+  "imagenes_distintas_verificadas": 81,
+  "error_maximo_dimensiones_y_pivote_m": 4.993367195130216e-06,
+  "bibliotecas_compartidas": 8
+}
