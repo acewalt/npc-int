@@ -224,3 +224,10 @@ assert.ok(traffic.position.x>1);assert.ok(traffic.residents[0].position.x< -1);a
 assert.equal(P.activityClip([{name:"Sitting_floor_Idle"},{name:"Sitting"}],"seat").name,"Sitting");
 assert.equal(P.activityClip([{name:"Sitting_floor_Idle"}],"seat"),null);
 console.log("Agent separation, passing recognition and chair animation selection OK");
+
+const daily=new W.World(()=>.5);daily.farmEnabled=true;daily.communityEnabled=true;
+daily.farm.produce=2;daily.farm.ingredients={zanahorias:1,patatas:1};daily.farm.meals=0;daily.farm.dishes={};
+assert.ok(daily.farmUse("kitchen",daily.residents[0]));assert.equal(daily.farm.produce,0);assert.equal(daily.farm.meals,4);assert.ok(daily.farm.lastCooked.includes("zanahorias"));assert.equal(daily.lifeMind("luma").skills.cooking,1);assert.equal(daily.lifeMind("nia").skills.cooking,0);
+assert.ok(daily.farmUse("meal",daily));assert.equal(daily.farm.meals,3);assert.equal(daily.lifeMind("nia").lastMeal,daily.farm.lastCooked);
+const copyDaily=new W.World();assert.ok(copyDaily.restore(JSON.parse(JSON.stringify(daily.save()))));assert.equal(copyDaily.lifeMind("luma").credits,2);assert.equal(copyDaily.lifeMind("nia").lastMeal,daily.farm.lastCooked);assert.equal(Object.values(copyDaily.farm.dishes).reduce((a,b)=>a+b,0),3);
+console.log("Individual memories, skills and recipe stock persistence OK");
