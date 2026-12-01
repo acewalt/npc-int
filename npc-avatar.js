@@ -79,7 +79,7 @@
     const talk=q("[data-social-dialogue]");talk.replaceChildren();for(const e of s.community.dialogue.slice(-8).reverse()){const line=document.createElement("p");line.textContent=e.actor.toUpperCase()+": "+e.text;talk.append(line);}
     const mind=s.community.minds.nia;q("[data-mind-life]").textContent=world.mood("nia")+" · "+mind.credits+" aportes · "+(mind.memories.at(-1)?.text||"Sin experiencias todavía");
     const food=q("[data-food-detail]");food.textContent="Ingredientes: "+(Object.entries(s.farm.ingredients).filter(([,v])=>v>0).map(([k,v])=>k+" ×"+v).join(", ")||"ninguno")+" · Platos: "+(Object.entries(s.farm.dishes).filter(([,v])=>v>0).map(([k,v])=>k+" ×"+v).join(", ")||"ninguno");
-    const minds=q("[data-life-minds]");minds.replaceChildren();for(const id of ["nia","luma","teo"]){const data=s.community.minds[id],article=document.createElement("article"),heading=document.createElement("strong"),summary=document.createElement("p");article.className="nia-life-card";heading.textContent=id.toUpperCase()+" · "+world.mood(id);summary.textContent="Cocina "+data.skills.cooking+" · Agricultura "+data.skills.gardening+" · Construcción "+data.skills.craft+" · Estudio "+data.skills.study+" · Social "+data.skills.social+" · Aportes "+data.credits;article.append(heading,summary);for(const e of data.memories.slice(-3).reverse()){const line=document.createElement("small");line.textContent=e.text;article.append(line);}minds.append(article);}
+    const minds=q("[data-life-minds]");minds.replaceChildren();for(const id of ["nia","luma","teo"]){const data=s.community.minds[id],article=document.createElement("article"),heading=document.createElement("strong"),summary=document.createElement("p");article.className="nia-life-card";heading.textContent=id.toUpperCase()+" · "+world.mood(id);summary.textContent="Cocina "+data.skills.cooking+" · Agricultura "+data.skills.gardening+" · Construcción "+data.skills.craft+" · Estudio "+data.skills.study+" · Social "+data.skills.social+" · Créditos "+data.credits+" · Decoración "+data.decor.length+"/3";article.append(heading,summary);for(const e of data.memories.slice(-3).reverse()){const line=document.createElement("small");line.textContent=e.text;article.append(line);}minds.append(article);}
     q("[data-production]").textContent=s.farm.harvests+" cosechas · "+s.farm.cooked+" raciones preparadas · "+s.farm.eaten+" consumidas";
     q("[data-residents]").textContent=s.residents.map(p=>p.name+" · "+p.role+" · confianza "+Math.round(p.trust*100)+"% · encuentros "+p.meetings+" · hambre "+Math.round(p.hunger*100)+"% · cansancio "+Math.round(p.fatigue*100)+"% · higiene "+Math.round(p.hygiene*100)+"% pendiente · ropa "+Math.round(p.laundry*100)+"% pendiente · "+(p.activity?world.farmAction(p.activity)||p.activity:"")+" · "+(p.goal?W.places.find(x=>x.id===p.goal)?.label:"en reposo")).join("\n");
     q("[data-traits]").textContent=Object.entries(s.traits).map(([k,v])=>({curiosity:"Curiosidad",patience:"Paciencia",cooperation:"Cooperación",confidence:"Confianza"}[k]||k)+" "+Math.round(v*100)+"%").join(" · ");
@@ -215,6 +215,10 @@
       decor(id+"-chair",chair,x+sign*.7,z-1.8,.5,.9,.53);
       decor(id+"-plant","interiors/plant_1",x-sign*1.7,z+1.75,.48,.75,.48);
       decor(id+"-art","interiors/painting_1",x+sign*2.36,z-.25,.52,.58,.08,Math.PI/2,scene,1.0);
+      const unlock=key=>()=>world.lifeMind(id).decor.includes(key),support=id==="nia"?"station-desk":id+"-desk";
+      slot(id+"-personal-art",id==="luma"?"interiors/painting_3":"interiors/painting_2",[x+sign*2.36,1.05,z-1.45],[.55,.65,.08],scene,null,unlock("art"),null,Math.PI/2);
+      slot(id+"-personal-music","interiors/vinyl_player",[x+sign*1.45,.75,z-1.62],[.27,.16,.26],scene,null,unlock("music"),null,0,support);
+      slot(id+"-personal-plant","interiors/flower",[x-sign*1.45,.8,z-1.65],[.23,.48,.23],scene,null,unlock("plant"),null,0,id+"-cabinet");
       slab(x,z,1.55,2.1,id==="luma"?0x9c88ad:id==="teo"?0x729f98:0xb18a64);
       if(id!=="nia")decor(id+"-lamp","interiors/lamp",x+sign*1.45,z-1.15,.28,.45,.28,0,scene,.72);
     }
@@ -373,6 +377,7 @@
       }
       else{const swing=moving?Math.sin(world.age*8)*.45:0;m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;}
     }
+    for(const id of ["nia","luma","teo"])for(const key of ["art","music","plant"]){const mesh=habitatAssets?.loaded.get(id+"-personal-"+key)?.mesh;if(mesh)mesh.visible=world.lifeMind(id).decor.includes(key);}
     for(const project of world.community.projects){const m=communityMeshes.get(project.id);if(m)m.visible=project.done;}
     const conversation=world.community.conversation,live=$(".npc-social-bubble");if(conversation){const speaker=conversation.actors[conversation.index%2],name=speaker==="nia"?"NIA":world.residents.find(p=>p.id===speaker)?.name;live.textContent=name+": "+conversation.lines[conversation.index];live.hidden=false;}else if(world.lastPassing?.until>world.age){live.textContent=world.lastPassing.actor.toUpperCase()+": "+world.lastPassing.text;live.hidden=false;}else live.hidden=true;
     for(const plot of world.farm.plots){for(const part of farmMeshes.get(plot.id)||[]){part.stem.visible=plot.stage!=="empty";part.stem.scale.setScalar(.12+.88*plot.growth);part.fruit.visible=plot.stage==="ready"||plot.growth>.72;part.fruit.scale.setScalar(Math.max(.2,Math.min(1,(plot.growth-.65)/.35)));}}
