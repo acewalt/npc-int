@@ -107,3 +107,8 @@ for(const neuralEnabled of [false,true]){
  const copy=new W.World();assert.ok(copy.restore(JSON.parse(JSON.stringify(w.save()))));assert.equal(copy.inventory.notes,w.inventory.notes);assert.equal(copy.objectMemory.water.uses,w.objectMemory.water.uses);
 }
 console.log("Expanded world, collision-free routes, functional objects, needs, attention and persistence OK");
+
+assert.equal(W.intent("qué objetos hay").topic,"map");
+assert.equal(W.intent("qué has aprendido").topic,"learning");
+assert.equal(W.intent("usa la fuente").object,"water");
+assert.equal(W.intent("no uses la fuente"),null);
