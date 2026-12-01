@@ -10,14 +10,14 @@
   function saveLife(){try{localStorage.setItem(LIFE_KEY,JSON.stringify({...world.save(),modelFacing}));lifeStorage="local";return true;}catch{lifeStorage="no disponible";return false;}}
   window.addEventListener("pagehide",saveLife);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)saveLife();});
-  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false;
+  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null;
   const DEFAULT_FBX="NPC.fbx";
   const FBX_CANDIDATES=[DEFAULT_FBX,"npc.fbx"];
-  host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / HÁBITAT</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar cuerpo</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><button data-map type="button">Vista general</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-contact" role="status" data-contact>Disponible</div><canvas class="npc-minimap" width="180" height="180" aria-label="Mapa del hábitat"></canvas><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
+  host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / HÁBITAT</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar cuerpo</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><button data-map type="button">Vista general</button><button data-room type="button">Cuarto</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-contact" role="status" data-contact>Disponible</div><canvas class="npc-minimap" width="180" height="180" aria-label="Mapa del hábitat"></canvas><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
   const $=s=>host.querySelector(s);
   const stage=$(".npc-avatar-stage"), bubble=$(".npc-avatar-bubble"), placeholder=$(".npc-avatar-placeholder"), status=$(".npc-avatar-status"), info=$(".npc-avatar-info"), list=$("select"), file=$('input[type="file"]'), time=$("[data-time]"), duration=$("[data-duration]"), autoButton=$("[data-auto]"), playButton=$("[data-play]"), loop=$("[data-loop]");
   const panel=document.createElement("aside");panel.className="nia-inspector";
-  panel.innerHTML='<header><strong>Estado de NIA</strong><span data-life-age>0 s</span></header><div class="nia-tabs" role="tablist" aria-label="Estado interno"><button type="button" role="tab" aria-selected="true" data-tab="mind">Mente</button><button type="button" role="tab" aria-selected="false" data-tab="world">Mundo</button><button type="button" role="tab" aria-selected="false" data-tab="journal">Diario</button></div><section data-panel="mind"><div class="nia-meters"></div><h4>Plan actual</h4><p data-reason></p><ol data-plan></ol><h4>Experiencia acumulada</h4><p data-inventory></p></section><section data-panel="world" hidden><h4>Estaciones del hábitat</h4><div data-objects></div></section><section data-panel="journal" hidden><h4>Experiencias recientes</h4><div data-journal></div></section>';
+  panel.innerHTML='<header><strong>Estado de NIA</strong><span data-life-age>0 s</span></header><div class="nia-tabs" role="tablist" aria-label="Estado interno"><button type="button" role="tab" aria-selected="true" data-tab="mind">Mente</button><button type="button" role="tab" aria-selected="false" data-tab="world">Mundo</button><button type="button" role="tab" aria-selected="false" data-tab="projects">Proyectos</button><button type="button" role="tab" aria-selected="false" data-tab="journal">Diario</button></div><section data-panel="mind"><div class="nia-meters"></div><h4>Plan actual</h4><p data-reason></p><ol data-plan></ol><h4>Experiencia acumulada</h4><p data-inventory></p></section><section data-panel="world" hidden><h4>Estaciones del hábitat</h4><div data-objects></div></section><section data-panel="projects" hidden><h4>Propósito personal</h4><p data-purpose></p><p data-reflection></p><div data-projects></div></section><section data-panel="journal" hidden><h4>Experiencias recientes</h4><div data-journal></div><h4>Conversaciones recordadas</h4><div data-episodes></div></section>';
   host.parentElement.append(panel);
   const inspectToggle=document.createElement("button");inspectToggle.type="button";inspectToggle.textContent="Mente / chat";inspectToggle.className="nia-inspect-toggle";inspectToggle.setAttribute("aria-pressed","false");host.querySelector(".npc-avatar-head").append(inspectToggle);inspectToggle.addEventListener("click",()=>{const active=host.parentElement.classList.toggle("inspect-mode");inspectToggle.setAttribute("aria-pressed",String(active));});
   const debugBtn=document.getElementById("nia-debug");debugBtn?.addEventListener("click",()=>{const active=transcript.classList.toggle("show-debug");debugBtn.setAttribute("aria-pressed",String(active));});
@@ -37,7 +37,20 @@
     const [x,y]=pos(s.position.x,s.position.z);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.sin(s.yaw)*11,y+Math.cos(s.yaw)*11);ctx.stroke();
   }
   let lastPanel=0;
+  let panelSignature="";
   function updatePanel(s){
+    const signature=JSON.stringify([s.projects.map(p=>[p.stage,p.readyAt]),s.reflection,s.episodes.map(e=>[e.id,e.status]),s.journal.slice(-12)]);
+    if(signature!==panelSignature){panelSignature=signature;
+      q("[data-purpose]").textContent=s.identity.purpose;
+      q("[data-reflection]").textContent=s.reflection;
+      const projectList=q("[data-projects]");projectList.replaceChildren();
+      for(const p of s.projects){const row=document.createElement("article");row.className="nia-project";const title=document.createElement("strong");title.textContent=p.name;const bar=document.createElement("progress");bar.max=p.total;bar.value=p.stage;const detail=document.createElement("small");detail.textContent=p.done?"Completado":p.stage+"/"+p.total+" · "+p.next+(p.readyAt>s.age?" · esperando resultado":"");row.append(title,bar,detail);projectList.append(row);}
+      const memory=q("[data-episodes]");memory.replaceChildren();for(const e of s.episodes.slice(-6).reverse()){const row=document.createElement("p");row.textContent="Tú: "+e.text+(e.reply?" · NIA: "+e.reply:" · "+e.status);memory.append(row);}
+    }
+    if(roomLamp)roomLamp.visible=s.achievements.some(a=>a.id==="lamp");
+    if(roomAtlas)roomAtlas.visible=s.achievements.some(a=>a.id==="atlas");
+    if(roomPlant){const p=s.projects.find(p=>p.id==="garden");roomPlant.scale.setScalar(.35+.65*(p?.stage||0)/4);}
+
     q("[data-life-age]").textContent=Math.floor(s.age/60)+" min "+Math.floor(s.age%60)+" s";
     for(const [key] of meters){const v=s[key]??s.needs[key]??0;q('[data-meter="'+key+'"]').value=v;q('[data-value="'+key+'"]').textContent=Math.round(v*100)+"%";}
     q("[data-reason]").textContent=s.plan?.reason||"Evaluando la próxima actividad.";
@@ -123,7 +136,7 @@
     const box=(x,y,z,w,h,d,color)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.8}));m.position.set(x,y,z);scene.add(m);return m;};
     for(const o of W.obstacles)box(o.x,.55,o.z,o.hx*2,1.1,o.hz*2,0x596e77);
     for(const sign of [-1,1]){box(sign*9,.25,0,.15,.5,18,0x465c66);box(0,.25,sign*9,18,.5,.15,0x465c66);}
-    const colors=[0x7bb8db,0x83bd92,0xe5c18a,0xb0a1d7,0x8bc7c9,0xd4a978,0x6bbbe2,0xcc9564,0x85c18b,0xb391d6,0x8ec1d8];
+    const colors=[0x7bb8db,0x83bd92,0xe5c18a,0xb0a1d7,0x8bc7c9,0xd4a978,0x6bbbe2,0xcc9564,0x85c18b,0xb391d6,0x8ec1d8,0xbfae97,0xc6a781,0xaaa6d7];
     W.places.forEach((p,i)=>{
       const pad=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.04,40),new THREE.MeshStandardMaterial({color:colors[i],roughness:.9}));pad.position.set(p.x,.003,p.z);scene.add(pad);
       const canvas=document.createElement("canvas");canvas.width=512;canvas.height=96;const ctx=canvas.getContext("2d");ctx.fillStyle="#152836";ctx.fillRect(0,0,512,96);ctx.fillStyle="#f1f5f9";ctx.font="bold 32px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(p.label,256,48);
@@ -136,6 +149,21 @@
       const g=o.type==="drink"?new THREE.SphereGeometry(.26,16,12):o.type==="study"?new THREE.BoxGeometry(.5,.34,.12):o.type==="tend"?new THREE.ConeGeometry(.3,.55,8):o.type==="build"?new THREE.BoxGeometry(.44,.44,.44):o.type==="play"?new THREE.TorusGeometry(.25,.09,10,24):new THREE.OctahedronGeometry(.27);
       const marker=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22}));marker.position.set(p.x,2.5,p.z);scene.add(marker);
     }
+    // A roofless, furnished personal room. Interaction points remain on the free aisle.
+    box(7.25,.018,0,2.35,.06,3.95,0x9a806c);
+    box(6.98,.058,0,1.0,.028,2.1,0x506e78);
+    // Bed and desk are against the rear wall, away from the route anchors.
+    box(8.07,.24,1.02,.55,.48,1.5,0x715d50);
+    box(8.07,.52,1.02,.56,.16,1.45,0xc8c7bc);
+    box(8.07,.63,.55,.54,.13,.4,0xf4e9d9);
+    box(8.07,.62,-1.05,.54,.10,1.28,0x987555);
+    for(const z of [-1.56,-.54])box(8.07,.30,z,.12,.60,.12,0x624a40);
+    box(8.07,.35,-.12,.47,.7,.38,0x6d5143);
+    roomLamp=new THREE.Group();roomLamp.position.set(8.03,.7,-1.48);scene.add(roomLamp);
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,.34,12),new THREE.MeshStandardMaterial({color:0x8b6f52}));stem.position.y=.17;roomLamp.add(stem);
+    const shade=new THREE.Mesh(new THREE.ConeGeometry(.19,.25,18),new THREE.MeshStandardMaterial({color:0xf7c875,emissive:0xffb963,emissiveIntensity:.6}));shade.position.y=.38;roomLamp.add(shade);const glow=new THREE.PointLight(0xffbf75,1.2,3);glow.position.y=.38;roomLamp.add(glow);roomLamp.visible=false;
+    roomAtlas=box(8.05,.72,-.78,.28,.07,.38,0x527d9e);roomAtlas.visible=false;
+    roomPlant=new THREE.Group();roomPlant.position.set(-6.8,.25,5.4);scene.add(roomPlant);const pot=new THREE.Mesh(new THREE.CylinderGeometry(.18,.12,.28,12),new THREE.MeshStandardMaterial({color:0x9a6f50}));roomPlant.add(pot);const leaf=new THREE.Mesh(new THREE.ConeGeometry(.33,.8,12),new THREE.MeshStandardMaterial({color:0x639b62}));leaf.position.y=.48;roomPlant.add(leaf);
     for(const x of [-8.65,8.65])for(const z of [-7.5,-3,3,7.5]){box(x,.45,z,.22,.9,.22,0x79634e);const crown=new THREE.Mesh(new THREE.ConeGeometry(.32,.85,8),new THREE.MeshStandardMaterial({color:0x739477}));crown.position.set(x,1.1,z);scene.add(crown);}
   }
   function availableActions(){return ["rest","observe","interact",...["walk","run"].filter(k=>locomotionClip(k)),...["dance","jump"].filter(k=>policy.chooseExact(clips,k))];}
@@ -171,7 +199,8 @@
     const deltaX=snap.position.x-before.x,deltaZ=snap.position.z-before.z;
     const actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;
     body.position.x=snap.position.x;body.position.z=snap.position.z;
-    body.rotation.y=snap.yaw+modelFacing;
+    const look=attentive&&!["jump","interact"].includes(world.task?.kind)&&camera?Math.atan2(camera.position.x-body.position.x,camera.position.z-body.position.z):snap.yaw;
+    body.rotation.y+=W.angleDelta(look+modelFacing,body.rotation.y)*(1-Math.exp(-dt*11));
     if(follow&&(deltaX||deltaZ)){controls.target.x+=deltaX;controls.target.z+=deltaZ;camera.position.x+=deltaX;camera.position.z+=deltaZ;}
     const task=world.task,kind=task?.kind||"";
     const gait=kind==="walk"||kind==="run"?kind:null;
@@ -195,7 +224,7 @@
     $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares observados "+Object.values(snap.siteMemory).filter(m=>m.observations>0).length+"/"+W.places.length+" · metas "+snap.goalHistory.filter(g=>g.status==="completed").length;
     if(now-lastPanel>=300){lastPanel=now;updatePanel(snap);}
     if(attentive)$("[data-world-status]").textContent="Atendiendo · "+Math.floor(snap.age)+" s de vida";
-    if(replyPending&&now>=waitingUntil){replyPending=false;contact("Sin respuesta · vuelve a escribir");}else if(!replyPending&&now>=speechUntil&&now>=attentionUntil)contact("Disponible");
+    if(replyPending&&now>=waitingUntil){contact("Procesamiento prolongado · "+(queued?queued+" mensajes en espera":"esperando al motor"));}else if(!replyPending&&now>=speechUntil&&now>=attentionUntil&&!activeTurn)contact("Disponible");
   }
   function frameBody(){
     if(!body)return;
@@ -362,6 +391,7 @@
   time.addEventListener("input",()=>{if(current&&mixer){setAuto(false);paused=true;playButton.textContent="Reanudar";current.time=Number(time.value);mixer.update(0)}});
   $("[data-life]").addEventListener("click",()=>{worldOn=!worldOn;$("[data-life]").setAttribute("aria-pressed",String(worldOn));if(!worldOn){if(world.activeGoal)world.finishGoal("interrupted","Autonomía desactivada");if(world.task?.source==="auto"){world.task=null;world.speed=0;worldKind="";state("idle");}saveLife();}});
   $("[data-map]").addEventListener("click",()=>{if(!camera||!controls)return;follow=false;$("[data-follow]").setAttribute("aria-pressed","false");controls.target.set(0,0,0);controls.maxDistance=45;camera.position.set(0,24,16);controls.update();});
+  $("[data-room]").addEventListener("click",()=>{if(!camera||!controls)return;follow=false;$("[data-follow]").setAttribute("aria-pressed","false");controls.target.set(7.25,.55,0);controls.maxDistance=45;camera.position.set(2.6,5.8,5.5);controls.update();});
   $("[data-follow]").addEventListener("click",()=>{follow=!follow;$("[data-follow]").setAttribute("aria-pressed",String(follow));if(follow)frameBody();});
   // Physical requests and grounded world questions bypass neural paraphrasing.
   // The same action executor serves symbolic and Qwen modes.
@@ -376,6 +406,7 @@
         else if(kind&&value!==undefined)saveLife();
         print("system","GAIT>","Walk "+world.gait.walk+" m/s · Run "+world.gait.run+" m/s · Frente "+Math.round(modelFacing*180/Math.PI)+"°");return;
       }
+      if(/^\/projects(?:\s|$)/i.test(cmd)){print("system","PROYECTOS>",world.projectSummary().map(p=>p.name+" · "+p.stage+"/"+p.total+" · "+(p.done?"completado":p.next)).join("\n"));return;}
       if(/^\/life(?:\s|$)/i.test(cmd)){
         const s=world.snapshot(), p=s.plan;
         const steps=p?p.steps.map((x,j)=>(j<p.cursor?"✓":j===p.cursor?"→":"·")+" "+W.labels[x.kind]+(x.target?" → "+x.target:"")).join(" | "):"Sin plan activo";
@@ -383,27 +414,52 @@
         print("system","LIFE>","Meta: "+s.goal+" · Motivo: "+(p?.reason||"Sin meta activa")+" · Plan: "+steps+" · Experiencias recientes: "+recent+" · Memoria: "+lifeStorage);
         return;
       }
-      const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();saveLife();worldKind="";speechUntil=0;waitingUntil=0;attentionUntil=0;replyPending=false;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=modelFacing;frameBody();state("idle");}}return result;};
+      const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();activeTurn=null;saveLife();worldKind="";speechUntil=0;waitingUntil=0;attentionUntil=0;replyPending=false;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=modelFacing;frameBody();state("idle");}}return result;};
     const originalSend=send;
-    send=function(text){
-      if(String(text).trim().startsWith("/")){transcript.classList.add("show-debug");document.getElementById("nia-debug")?.setAttribute("aria-pressed","true");return originalSend(text);}if(!String(text).trim())return;
-      const intent=W.intent(text);
-      if(!intent||intent.query){
-        const affinity=brain.relationshipModel?.trust??brain.relation?.trust??0;
-        const decision=world.acknowledge(text,{drives:brain.drives,affinity,query:!!intent?.query,override:!!intent?.query||/^(hola|buenos días|buenas tardes|nia)[.!? ]*$/i.test(String(text).trim())});
-        if(!decision.accepted){markHumanActivity();print("user",brain.relation.name+">",text);const reply="Te he escuchado. Ahora prefiero "+(world.task?"continuar con mi actividad":"tener un momento para mí")+". Puedes escribirme de nuevo.";try{brain.remember("world-interaction",String(text)+" (aplazado)",.35);}catch{}print("npc",brain.identity.name+">",reply);return null;}
-      }
-      if(!intent)return Promise.resolve().then(()=>originalSend(text)).catch(e=>{print("error","NPC>",String(e?.message||e));contact("No pude procesar el mensaje");replyPending=false;});
-      try{markHumanActivity();print("user",brain.relation.name+">",text);
-        const reply=intent.query?(intent.topic==="map"?"En el hábitat hay "+W.places.length+" zonas: "+W.places.map(p=>p.label).join(", ")+". He observado "+Object.values(world.siteMemory).filter(m=>m.observations>0).length+".":intent.topic==="learning"?"Tengo "+world.inventory.notes+" registros de estudio y "+world.inventory.parts+" piezas. He usado "+(Object.keys(world.objectMemory).map(id=>W.objects.find(o=>o.id===id)?.name).filter(Boolean).join(", ")||"ninguna estación todavía")+".":intent.detail?"Mi energía es "+Math.round(world.energy*100)+"%, sed "+Math.round(world.needs.thirst*100)+"%, aburrimiento "+Math.round(world.needs.boredom*100)+"%, interés por aprender "+Math.round(world.needs.knowledge*100)+"%.":world.describe()):requestAction(intent).reply;
+    async function processTurn(text,id){
+      activeTurn={id,answered:false};replyPending=true;waitingUntil=performance.now()+90000;
+      const intent=W.intent(text), affinity=brain.relationshipModel?.trust??brain.relation?.trust??0;
+      // Attention is negotiable, but direct messages are never silently discarded.
+      world.acknowledge(text,{drives:brain.drives,affinity,query:!!intent?.query,override:!!intent?.query});
+      if(intent){
+        markHumanActivity();print("user",brain.relation.name+">",text);
+        let reply;
+        if(intent.query){
+          if(intent.topic==="purpose"){const plans=world.projectSummary();reply="Mi propósito es "+world.identity.purpose.toLowerCase()+". "+plans.map(p=>p.done?p.name+": terminado":p.name+": "+p.stage+"/"+p.total+", siguiente paso: "+p.next).join(". ")+". "+world.reflection;}
+          else if(intent.topic==="memory"){const records=world.recall(text);reply=records.length?"Recuerdo estos mensajes tuyos: "+records.map(e=>"«"+e.text+"»").join("; ")+".":"No encuentro un recuerdo previo relacionado con eso.";}
+          else if(intent.topic==="map")reply="Hay "+W.places.length+" zonas, incluido mi cuarto con cama y escritorio. He observado "+Object.values(world.siteMemory).filter(m=>m.observations>0).length+".";
+          else if(intent.topic==="learning")reply="Tengo "+world.inventory.notes+" registros y "+world.inventory.parts+" piezas. "+world.reflection;
+          else if(intent.detail)reply="Energía "+Math.round(world.energy*100)+"%, sed "+Math.round(world.needs.thirst*100)+"%, aburrimiento "+Math.round(world.needs.boredom*100)+"%, interés por aprender "+Math.round(world.needs.knowledge*100)+"%.";
+          else reply=world.describe();
+        }else reply=requestAction(intent).reply;
         brain.remember("world-interaction",String(text)+" → "+reply,.48);
         print("npc",brain.identity.name+">",reply);
-      }catch(e){print("error","WORLD>",String(e.message||e));}
+      }else{
+        try{await Promise.resolve(originalSend(text));await new Promise(resolve=>setTimeout(resolve,250));}
+        catch(e){console.warn("NIA turn",e);}
+        if(activeTurn?.id===id&&!activeTurn.answered){
+          print("npc",brain.identity.name+">","Recibí tu mensaje, pero no conseguí formular una respuesta fiable. "+world.describe());
+        }
+      }
+      if(activeTurn?.id===id&&!activeTurn.answered)world.answer(id,"","failed");
+      if(activeTurn?.id===id)activeTurn=null;
+      saveLife();replyPending=false;
+    }
+    send=function(raw){
+      const text=String(raw||"").trim();if(!text)return;
+      if(text.startsWith("/")){if(/^\/reset(?:\s|$)/i.test(text)&&activeTurn){contact("Hay una respuesta en curso; termina antes de reiniciar");return;}transcript.classList.add("show-debug");document.getElementById("nia-debug")?.setAttribute("aria-pressed","true");return originalSend(text);}
+      const id=world.receive(text);saveLife();queued++;contact(queued>1?"Mensaje recibido · "+queued+" en espera":"Mensaje recibido");
+      turnChain=turnChain.catch(()=>{}).then(async()=>{queued--;await processTurn(text,id);}).catch(err=>{world.answer(id,"","failed");activeTurn=null;replyPending=false;saveLife();contact("Error al procesar el mensaje");console.warn(err);});
+      return turnChain;
     };
   }
   const previousPrint=print;
+  // Restore recent chat visually without replaying speech animations.
+  for(const e of world.episodes.slice(-12)){if(e.status==="answered"||e.status==="deferred"){previousPrint("user",brain.relation.name+">",e.text);if(e.reply)previousPrint("npc",brain.identity.name+">",e.reply);}}
+  observer.takeRecords();
   print=function(kind,prefix,text){
-    if(kind==="initiative"&&(replyPending||(world.task&&world.commitment()>.48))&&!/peligro|amenaza|auxilio/i.test(String(text)))return;
+    if(kind==="initiative"&&(activeTurn||replyPending||queued||(world.task&&world.commitment()>.48))&&!/peligro|amenaza|auxilio/i.test(String(text)))return;
+    if(kind==="npc"&&activeTurn&&!activeTurn.answered){world.answer(activeTurn.id,text);activeTurn.answered=true;}
     return previousPrint(kind,prefix,text);
   };
   fillList();
