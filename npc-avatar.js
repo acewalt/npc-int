@@ -25,7 +25,7 @@
   const inspectToggle=document.createElement("button");inspectToggle.type="button";inspectToggle.textContent="Mente / chat";inspectToggle.className="nia-inspect-toggle";inspectToggle.setAttribute("aria-pressed","false");host.querySelector(".npc-avatar-head").append(inspectToggle);inspectToggle.addEventListener("click",()=>{const active=host.parentElement.classList.toggle("inspect-mode");inspectToggle.setAttribute("aria-pressed",String(active));});
   const debugBtn=document.getElementById("nia-debug");debugBtn?.addEventListener("click",()=>{const active=transcript.classList.toggle("show-debug");debugBtn.setAttribute("aria-pressed",String(active));});
   const q=s=>panel.querySelector(s);
-  const meters=[["energy","Energía"],["hunger","Hambre"],["fatigue","Cansancio"],["curiosity","Curiosidad"],["social","Interés social"],["thirst","Sed"],["boredom","Aburrimiento"],["knowledge","Deseo de aprender"],["purpose","Necesidad de propósito"]];
+  const meters=[["energy","Energía"],["hunger","Hambre"],["fatigue","Cansancio"],["hygiene","Necesidad de higiene"],["laundry","Ropa por lavar"],["curiosity","Curiosidad"],["social","Interés social"],["thirst","Sed"],["boredom","Aburrimiento"],["knowledge","Deseo de aprender"],["purpose","Necesidad de propósito"]];
   for(const [key,name] of meters){const row=document.createElement("div");row.className="nia-meter";const label=document.createElement("span");label.textContent=name;const progress=document.createElement("progress");progress.max=1;progress.value=0;progress.dataset.meter=key;const val=document.createElement("small");val.dataset.value=key;row.append(label,progress,val);q(".nia-meters").append(row);}
   panel.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{panel.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===btn)));panel.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==btn.dataset.tab);}));
   const objRows=new Map();
@@ -78,7 +78,7 @@
     const cp=q("[data-community-projects]");cp.replaceChildren();for(const proj of s.community.projects){const def=W.communityProjects.find(p=>p.id===proj.id),el=document.createElement("article"),title=document.createElement("strong"),progress=document.createElement("progress"),detail=document.createElement("small");el.className="nia-project";title.textContent=def.name;progress.max=def.steps.length;progress.value=proj.stage;detail.textContent=proj.done?"Terminado por "+proj.contributions.join(", "):def.steps[proj.stage].actor+" · "+def.steps[proj.stage].verb;el.append(title,progress,detail);cp.append(el);}
     const talk=q("[data-social-dialogue]");talk.replaceChildren();for(const e of s.community.dialogue.slice(-8).reverse()){const line=document.createElement("p");line.textContent=e.actor.toUpperCase()+": "+e.text;talk.append(line);}
     q("[data-production]").textContent=s.farm.harvests+" cosechas · "+s.farm.cooked+" raciones preparadas · "+s.farm.eaten+" consumidas";
-    q("[data-residents]").textContent=s.residents.map(p=>p.name+" · "+p.role+" · confianza "+Math.round(p.trust*100)+"% · encuentros "+p.meetings+" · hambre "+Math.round(p.hunger*100)+"% · cansancio "+Math.round(p.fatigue*100)+"% · "+(p.activity?world.farmAction(p.activity)||p.activity:"")+" · "+(p.goal?W.places.find(x=>x.id===p.goal)?.label:"en reposo")).join("\n");
+    q("[data-residents]").textContent=s.residents.map(p=>p.name+" · "+p.role+" · confianza "+Math.round(p.trust*100)+"% · encuentros "+p.meetings+" · hambre "+Math.round(p.hunger*100)+"% · cansancio "+Math.round(p.fatigue*100)+"% · higiene "+Math.round(p.hygiene*100)+"% pendiente · ropa "+Math.round(p.laundry*100)+"% pendiente · "+(p.activity?world.farmAction(p.activity)||p.activity:"")+" · "+(p.goal?W.places.find(x=>x.id===p.goal)?.label:"en reposo")).join("\n");
     q("[data-traits]").textContent=Object.entries(s.traits).map(([k,v])=>({curiosity:"Curiosidad",patience:"Paciencia",cooperation:"Cooperación",confidence:"Confianza"}[k]||k)+" "+Math.round(v*100)+"%").join(" · ");
     q("[data-incidents]").textContent=s.incidents.slice(-8).reverse().map(i=>W.objects.find(o=>o.id===i.object)?.name+" · "+(i.status==="open"?"avería pendiente":"reparado")).join("\n")||"Sin incidencias.";
   }
@@ -169,18 +169,18 @@
     const box=(x,y,z,w,h,d,color)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.8}));m.position.set(x,y,z);scene.add(m);return m;};
     for(const o of W.obstacles)box(o.x,.55,o.z,o.hx*2,1.1,o.hz*2,0x596e77);
     for(const sign of [-1,1]){box(sign*14,.25,0,.15,.5,28,0x465c66);box(0,.25,sign*14,28,.5,.15,0x465c66);}
-    const colors=[0x7bb8db,0x83bd92,0xe5c18a,0xb0a1d7,0x8bc7c9,0xd4a978,0x6bbbe2,0xcc9564,0x85c18b,0xb391d6,0x8ec1d8,0xbfae97,0xc6a781,0xaaa6d7,0x93b775,0xb6a279,0xc58a80,0xd0b38a,0x86b4bd,0xc0a8ca,0x9eabc8,0xa58d70,0xb68bdc,0x59a9ae,0xd2ab79,0x90b8a0];
+    const colors=[0x7bb8db,0x83bd92,0xe5c18a,0xb0a1d7,0x8bc7c9,0xd4a978,0x6bbbe2,0xcc9564,0x85c18b,0xb391d6,0x8ec1d8,0xbfae97,0xc6a781,0xaaa6d7,0x93b775,0xb6a279,0xc58a80,0xd0b38a,0x86b4bd,0xc0a8ca,0x9eabc8,0xa58d70,0xb68bdc,0x59a9ae,0xd2ab79,0x90b8a0,0x9eb6d1,0x84a8b5];
     W.places.forEach((p,i)=>{
-      const pad=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.04,40),new THREE.MeshStandardMaterial({color:colors[i],roughness:.9}));pad.position.set(p.x,.003,p.z);scene.add(pad);
+      const pad=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.04,40),new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.9}));pad.position.set(p.x,.003,p.z);scene.add(pad);
       const canvas=document.createElement("canvas");canvas.width=512;canvas.height=96;const ctx=canvas.getContext("2d");ctx.fillStyle="#152836";ctx.fillRect(0,0,512,96);ctx.fillStyle="#f1f5f9";ctx.font="bold 32px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(p.label,256,48);
       const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
       const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false}));sprite.position.set(p.x,.16,p.z);sprite.scale.set(1.32,.25,1);scene.add(sprite);labels3D.push({sprite,p});
     });
-    const slot=(id,asset,position,size,parent=scene,fallback=null,enabled=null,station=null,yaw=0)=>assetSlots.push({id,asset,position,size,parent,fallback,enabled,station,yaw});
+    const slot=(id,asset,position,size,parent=scene,fallback=null,enabled=null,station=null,yaw=0,support=null,lift=0)=>assetSlots.push({id,asset,position,size,parent,fallback,enabled,station,yaw,support,lift});
     const groupSince=(before,parent=scene)=>{const g=new THREE.Group();for(const n of [...parent.children])if(!before.has(n))g.add(n);parent.add(g);return g;};
     const cyl=(x,y,z,rt,rb,h,color)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),new THREE.MeshStandardMaterial({color,roughness:.7}));m.position.set(x,y,z);scene.add(m);return m;};
     for(const o of W.objects){
-      const p=W.places.find(p=>p.id===o.place),color=colors[W.places.indexOf(p)],z=p.z-.72,x=p.x,before=new Set(scene.children);
+      const p=W.places.find(p=>p.id===o.place),color=colors[W.places.indexOf(p)%colors.length],z=p.z-.72,x=p.x,before=new Set(scene.children);
       if(o.id==="water"){cyl(x,.15,z,.46,.5,.3,0x7795a3);cyl(x,.31,z,.41,.41,.04,0x4db9df);cyl(x,.55,z,.07,.13,.5,0x8da8b2);cyl(x,.79,z,.14,.08,.11,0x6fb8d2);}
       else if(o.id==="book"){box(x,.48,z,.95,.96,.27,0x8c6748);for(let j=0;j<4;j++)box(x-.32+j*.19,.65,z+.16,.12,.32,.17,[0x92b8c9,0xc9a469,0x9e98cf,0x81a995][j]);}
       else if(o.id==="workbench"||o.id==="sensor"){box(x,.75,z,.9,.12,.52,0x926d50);for(const dx of [-.36,.36])box(x+dx,.37,z,.13,.74,.16,0x485965);box(x,.91,z,.28,.2,.28,color);}
@@ -194,16 +194,19 @@
       else if(o.id==="seat"){box(x,.025,p.z,1.45,.05,1.35,0x7e9d94);box(x,.45,z-.30,1.35,.15,.48,0x9c7b58);box(x,.74,z-.52,1.35,.42,.10,0x9c7b58);}
       else if(o.id==="bunk"){box(x,.24,z-.25,1.1,.48,1.6,0x856e58);box(x,.51,z-.25,1.1,.15,1.6,0xb5bcca);box(x,.64,z-.82,.85,.12,.35,0xeee8d7);}
       else if(o.id==="seeds"){box(x,.32,z,.85,.64,.65,0x9a7951);box(x,.67,z,.9,.12,.7,0xc3a06d);}
+      if(o.id==="wash"){box(x,.40,z,.65,.80,.45,0xdddcd5);box(x,.84,z,.75,.10,.52,0xf3f3ea);}
+      if(o.id==="laundry"){box(x,.50,z-.1,.76,1,.70,0xe2e1da);cyl(x,.53,z+.25,.25,.25,.08,0x526471).rotation.x=Math.PI/2;}
+      if(o.id==="tv"){box(x+1.2,.30,z-.18,.9,.6,.35,0x9f7c57);before.add(scene.children.at(-1));box(x+1.2,.96,z-.18,.82,.65,.1,0x303b48);}
       const binding=window.NpcIntHabitatAssets?.stations[o.id];if(binding){const fallback=binding.keep?null:groupSince(before);slot("station-"+o.id,binding.asset,[x+binding.shift[0],binding.shift[1],z+binding.shift[2]],binding.size,scene,fallback,null,o.id);}
       const indicator=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),new THREE.MeshStandardMaterial({color:0x72d6b0,emissive:0x72d6b0,emissiveIntensity:.5}));indicator.position.set(x,1.18,z);scene.add(indicator);stationMeshes.set(o.id,indicator);
     }
     const kitchen=W.places.find(p=>p.id==="cocina"),meal=W.places.find(p=>p.id==="comedor"),book=W.places.find(p=>p.id==="biblioteca");
     slot("fridge","electronics_kitchen/refrigerator_03",[kitchen.x+1.15,0,kitchen.z-1.0],[.77,1.8,.80]);
-    slot("pot","electronics_kitchen/cooking_pot_02",[kitchen.x,.99,kitchen.z-.92],[.3,.22,.3]);
+    slot("pot","electronics_kitchen/cooking_pot_02",[kitchen.x,1.07,kitchen.z-.92],[.3,.22,.3],scene,null,null,null,0,"station-kitchen");
     foodDisplay=new THREE.Group();scene.add(foodDisplay);
-    slot("plate","interiors/plate",[meal.x,.77,meal.z-.92],[.3,.06,.3],foodDisplay,null,()=>foodDisplay.visible);
-    slot("food","foods/bread_03",[meal.x,.82,meal.z-.92],[.18,.10,.18],foodDisplay,null,()=>foodDisplay.visible);
-    slot("book","entertainment/book_01",[book.x,.60,book.z-.55],[.25,.09,.28]);
+    slot("plate","interiors/plate",[meal.x,.79,meal.z-.92],[.3,.06,.3],foodDisplay,null,()=>foodDisplay.visible,null,0,"station-meal");
+    slot("food","foods/bread_03",[meal.x,.83,meal.z-.92],[.18,.10,.18],foodDisplay,null,()=>foodDisplay.visible,null,0,"plate",.005);
+    slot("book","entertainment/book_01",[book.x,.96,book.z-.72],[.25,.09,.28],scene,null,null,null,0,"station-book");
     slot("table-chair","chairs/chair_08",[meal.x+1.15,0,meal.z-.92],[.52,.95,.55]);
     for(const person of world.residents){
       const group=new THREE.Group(),fallback=new THREE.Group(),col=person.id==="luma"?0xb68bdc:0x59a9ae,mat=new THREE.MeshStandardMaterial({color:col});group.add(fallback);group.position.set(person.position.x,0,person.position.z);
@@ -219,7 +222,6 @@
       const deskBefore=new Set(scene.children);box(p.x+sign*1.25,.65,p.z-.85,.7,.12,.65,0x966d4c);box(p.x+sign*1.25,.31,p.z-.85,.14,.62,.48,0x6a5748);slot(id+"-desk","deds_others/table_42",[p.x+sign*1.25,.06,p.z-.85],[.7,.65,.65],scene,groupSince(deskBefore));
     }
     const club=W.places.find(p=>p.id==="club");box(club.x,.04,club.z,2.3,.08,1.6,0x756a8c);box(club.x,.55,club.z-.8,.65,1.1,.35,0x303b50);
-    slot("club-tv","entertainment/tv_03",[club.x+1.2,.35,club.z-.9],[.9,.75,.35]);
     slot("club-couch","interiors/couch",[club.x-1.1,0,club.z-.9],[1.2,.9,.72]);
     const commons=W.places.find(p=>p.id==="community");
     const projectMesh=(id,build)=>{const before=new Set(scene.children);build();const group=new THREE.Group();for(const node of [...scene.children])if(!before.has(node))group.add(node);group.visible=false;scene.add(group);communityMeshes.set(id,group);};
@@ -577,7 +579,7 @@
           else if(intent.topic==="memory"){const records=world.recall(text);reply=records.length?"Recuerdo estos mensajes tuyos: "+records.map(e=>"«"+e.text+"»").join("; ")+".":"No encuentro un recuerdo previo relacionado con eso.";}
           else if(intent.topic==="map")reply="Hay "+W.places.length+" zonas, incluido mi cuarto con cama y escritorio. He observado "+Object.values(world.siteMemory).filter(m=>m.observations>0).length+".";
           else if(intent.topic==="learning")reply=world.findings.length?world.findings.slice(-2).map(f=>f.conclusion).join(" ")+" "+world.reflection:"Tengo "+world.inventory.notes+" registros y "+world.inventory.parts+" piezas. "+world.reflection;
-          else if(intent.detail)reply="Hambre "+Math.round(world.needs.hunger*100)+"%, cansancio "+Math.round(world.needs.fatigue*100)+"%, energía "+Math.round(world.energy*100)+"%, sed "+Math.round(world.needs.thirst*100)+"%, aburrimiento "+Math.round(world.needs.boredom*100)+"%, interés por aprender "+Math.round(world.needs.knowledge*100)+"%.";
+          else if(intent.detail)reply="Hambre "+Math.round(world.needs.hunger*100)+"%, cansancio "+Math.round(world.needs.fatigue*100)+"%, energía "+Math.round(world.energy*100)+"%, necesidad de higiene "+Math.round(world.needs.hygiene*100)+"%, ropa por lavar "+Math.round(world.needs.laundry*100)+"%, sed "+Math.round(world.needs.thirst*100)+"%, aburrimiento "+Math.round(world.needs.boredom*100)+"%, interés por aprender "+Math.round(world.needs.knowledge*100)+"%.";
           else reply=world.describe();
         }else reply=requestAction(intent).reply;
         try{brain.remember("world-interaction",String(text)+" → "+reply,.48);}catch{}
