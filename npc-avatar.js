@@ -16,6 +16,38 @@
   host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / HÁBITAT</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar cuerpo</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><button data-map type="button">Vista general</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-contact" role="status" data-contact>Disponible</div><canvas class="npc-minimap" width="180" height="180" aria-label="Mapa del hábitat"></canvas><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
   const $=s=>host.querySelector(s);
   const stage=$(".npc-avatar-stage"), bubble=$(".npc-avatar-bubble"), placeholder=$(".npc-avatar-placeholder"), status=$(".npc-avatar-status"), info=$(".npc-avatar-info"), list=$("select"), file=$('input[type="file"]'), time=$("[data-time]"), duration=$("[data-duration]"), autoButton=$("[data-auto]"), playButton=$("[data-play]"), loop=$("[data-loop]");
+  const panel=document.createElement("aside");panel.className="nia-inspector";
+  panel.innerHTML='<header><strong>Estado de NIA</strong><span data-life-age>0 s</span></header><div class="nia-tabs" role="tablist" aria-label="Estado interno"><button type="button" role="tab" aria-selected="true" data-tab="mind">Mente</button><button type="button" role="tab" aria-selected="false" data-tab="world">Mundo</button><button type="button" role="tab" aria-selected="false" data-tab="journal">Diario</button></div><section data-panel="mind"><div class="nia-meters"></div><h4>Plan actual</h4><p data-reason></p><ol data-plan></ol><h4>Experiencia acumulada</h4><p data-inventory></p></section><section data-panel="world" hidden><h4>Estaciones del hábitat</h4><div data-objects></div></section><section data-panel="journal" hidden><h4>Experiencias recientes</h4><div data-journal></div></section>';
+  host.parentElement.append(panel);
+  const inspectToggle=document.createElement("button");inspectToggle.type="button";inspectToggle.textContent="Mente / chat";inspectToggle.className="nia-inspect-toggle";inspectToggle.setAttribute("aria-pressed","false");host.querySelector(".npc-avatar-head").append(inspectToggle);inspectToggle.addEventListener("click",()=>{const active=host.parentElement.classList.toggle("inspect-mode");inspectToggle.setAttribute("aria-pressed",String(active));});
+  const debugBtn=document.getElementById("nia-debug");debugBtn?.addEventListener("click",()=>{const active=transcript.classList.toggle("show-debug");debugBtn.setAttribute("aria-pressed",String(active));});
+  const q=s=>panel.querySelector(s);
+  const meters=[["energy","Energía"],["curiosity","Curiosidad"],["social","Interés social"],["thirst","Sed"],["boredom","Aburrimiento"],["knowledge","Deseo de aprender"],["purpose","Necesidad de propósito"]];
+  for(const [key,name] of meters){const row=document.createElement("div");row.className="nia-meter";const label=document.createElement("span");label.textContent=name;const progress=document.createElement("progress");progress.max=1;progress.value=0;progress.dataset.meter=key;const val=document.createElement("small");val.dataset.value=key;row.append(label,progress,val);q(".nia-meters").append(row);}
+  panel.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{panel.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===btn)));panel.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==btn.dataset.tab);}));
+  const objRows=new Map();
+  for(const o of W.objects){const row=document.createElement("div");row.className="nia-object";const name=document.createElement("strong");name.textContent=o.name;const detail=document.createElement("small");const btn=document.createElement("button");btn.type="button";btn.textContent="Sugerir uso";btn.addEventListener("click",()=>send("usa "+o.name));row.append(name,detail,btn);q("[data-objects]").append(row);objRows.set(o.id,detail);}
+  function drawMap(s){
+    const canvas=$(".npc-minimap"),ctx=canvas.getContext("2d");if(!ctx)return;
+    const size=canvas.width, scale=size/(W.BOUNDS*2+1), pos=(x,z)=>[size/2+x*scale,size/2+z*scale];
+    ctx.clearRect(0,0,size,size);ctx.fillStyle="#122333";ctx.fillRect(0,0,size,size);
+    ctx.fillStyle="#33495a";for(const o of W.obstacles){const [x,y]=pos(o.x-o.hx,o.z-o.hz);ctx.fillRect(x,y,o.hx*2*scale,o.hz*2*scale);}
+    for(const p of W.places){const [x,y]=pos(p.x,p.z);ctx.fillStyle=s.siteMemory[p.id]?.observations?"#70e0be":"#7394ac";ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();}
+    if(s.route.length){ctx.strokeStyle="#f3c682";ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(...pos(s.position.x,s.position.z));for(const p of s.route)ctx.lineTo(...pos(p.x,p.z));ctx.stroke();ctx.setLineDash([]);}
+    const [x,y]=pos(s.position.x,s.position.z);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.sin(s.yaw)*11,y+Math.cos(s.yaw)*11);ctx.stroke();
+  }
+  let lastPanel=0;
+  function updatePanel(s){
+    q("[data-life-age]").textContent=Math.floor(s.age/60)+" min "+Math.floor(s.age%60)+" s";
+    for(const [key] of meters){const v=s[key]??s.needs[key]??0;q('[data-meter="'+key+'"]').value=v;q('[data-value="'+key+'"]').textContent=Math.round(v*100)+"%";}
+    q("[data-reason]").textContent=s.plan?.reason||"Evaluando la próxima actividad.";
+    const plan=q("[data-plan]");plan.replaceChildren();for(const [j,step] of (s.plan?.steps||[]).entries()){const li=document.createElement("li");li.className=j<s.plan.cursor?"done":j===s.plan.cursor?"active":"";li.textContent=W.labels[step.kind]+(step.target?" → "+W.places.find(p=>p.id===step.target)?.label:step.object?" → "+W.objects.find(o=>o.id===step.object)?.name:"");plan.append(li);}
+    q("[data-inventory]").textContent=s.inventory.notes+" registros de estudio · "+s.inventory.parts+" piezas producidas";
+    for(const o of W.objects){const m=s.objectMemory[o.id];objRows.get(o.id).textContent=m?"Usos: "+m.uses+" · efecto último: "+Math.round(m.effect*100)+"%":"Aún no utilizado";}
+    const journal=q("[data-journal]");journal.replaceChildren();for(const e of s.journal.slice(-12).reverse()){const p=document.createElement("p");p.textContent=Math.floor(e.age)+" s · "+e.text;journal.append(p);}
+    drawMap(s);
+  }
+  updatePanel(world.snapshot());
   let THREE, FBXLoader, OrbitControls, renderer, scene, camera, controls, mixer, body, model, head, clips=[], current=null, generation=0, automatic=true, paused=false, timer=0, latest="", speechUntil=0, waitingUntil=0, autoState="idle", rigHeight=1.8, resizeObserver;
   const fading=new Map();
   let currentGait=null;
@@ -73,7 +105,7 @@
         }
         if(automatic&&!world.task&&now>=attentionUntil&&autoState!=="idle"&&((autoState==="listening"&&now>=waitingUntil)||(autoState!=="listening"&&now>=speechUntil)))state("idle");
         if(now>=speechUntil&&!replyPending){bubble.hidden=true;bx=by=null;}
-        else if(!bubble.hidden&&now>=pageAt&&pageIndex<pages.length-1){pageIndex++;showPage(now);}
+        else if(!replyPending&&!bubble.hidden&&now>=pageAt&&pageIndex<pages.length-1){pageIndex++;showPage(now);}
         if(current){time.value=String(current.time);duration.textContent=current.time.toFixed(2)+" / "+current.getClip().duration.toFixed(2)+" s"}
         controls.update();scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);anchor(dt);renderer.render(scene,camera);
       }
@@ -98,11 +130,16 @@
       const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
       const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false}));sprite.position.set(p.x,.45,p.z);sprite.scale.set(2.05,.38,1);scene.add(sprite);
     });
-    for(const o of W.objects){const p=W.places.find(p=>p.id===o.place),color=colors[W.places.indexOf(p)];const marker=new THREE.Mesh(new THREE.OctahedronGeometry(.24),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.18}));marker.position.set(p.x,2.5,p.z);scene.add(marker);}
+    for(const o of W.objects){
+      const p=W.places.find(p=>p.id===o.place),color=colors[W.places.indexOf(p)];
+      // Icons represent functional stations, not physical graspable props.
+      const g=o.type==="drink"?new THREE.SphereGeometry(.26,16,12):o.type==="study"?new THREE.BoxGeometry(.5,.34,.12):o.type==="tend"?new THREE.ConeGeometry(.3,.55,8):o.type==="build"?new THREE.BoxGeometry(.44,.44,.44):o.type==="play"?new THREE.TorusGeometry(.25,.09,10,24):new THREE.OctahedronGeometry(.27);
+      const marker=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22}));marker.position.set(p.x,2.5,p.z);scene.add(marker);
+    }
     for(const x of [-8.65,8.65])for(const z of [-7.5,-3,3,7.5]){box(x,.45,z,.22,.9,.22,0x79634e);const crown=new THREE.Mesh(new THREE.ConeGeometry(.32,.85,8),new THREE.MeshStandardMaterial({color:0x739477}));crown.position.set(x,1.1,z);scene.add(crown);}
   }
   function availableActions(){return ["rest","observe","interact",...["walk","run"].filter(k=>locomotionClip(k)),...["dance","jump"].filter(k=>policy.chooseExact(clips,k))];}
-  function contact(msg){$("[data-contact]").textContent=msg;const el=document.getElementById("nia-chat-status");if(el)el.textContent=msg;}
+  function contact(msg){if($("[data-contact]").textContent!==msg)$("[data-contact]").textContent=msg;const el=document.getElementById("nia-chat-status");if(el&&el.textContent!==msg)el.textContent=msg;}
   function locomotionClip(kind){
     const names=kind==="run"?["Running","Run","Run_Forward","Fast_Run"]:["Walking","Walking_(2)","Walking_(3)","Walking_with_style"];
     for(const n of names){const c=clips.find(c=>policy.normalize(c.name)===policy.normalize(n));if(c)return c;}
@@ -156,6 +193,7 @@
     $("[data-goal]").textContent=snap.goal+(snap.plan?" · "+Math.min(snap.plan.cursor+1,snap.plan.steps.length)+"/"+snap.plan.steps.length:"");
     $("[data-world-status]").textContent=(task?W.labels[task.kind]:busy?"En conversación":"En reposo")+" · "+Math.floor(snap.age)+" s de vida";
     $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares observados "+Object.values(snap.siteMemory).filter(m=>m.observations>0).length+"/"+W.places.length+" · metas "+snap.goalHistory.filter(g=>g.status==="completed").length;
+    if(now-lastPanel>=300){lastPanel=now;updatePanel(snap);}
     if(attentive)$("[data-world-status]").textContent="Atendiendo · "+Math.floor(snap.age)+" s de vida";
     if(replyPending&&now>=waitingUntil){replyPending=false;contact("Sin respuesta · vuelve a escribir");}else if(!replyPending&&now>=speechUntil&&now>=attentionUntil)contact("Disponible");
   }
@@ -293,7 +331,7 @@
     pages=W.pageText(latest,125);pageIndex=0;const now=performance.now();speechUntil=now+pages.reduce((sum,p)=>sum+Math.max(3200,p.length*55),0)+900;
     waitingUntil=0;replyPending=false;attentionUntil=Math.max(attentionUntil,now+Math.min(5500,speechUntil-now));contact("NIA está respondiendo");showPage(now);bubble.hidden=false;
     let mood="";try{mood=typeof brain!=="undefined"?brain.moodLabel():""}catch{}
-    if(!["jump","interact"].includes(world.task?.kind)){worldKind="";state(policy.classify(latest,mood));}
+    if(!["jump","interact"].includes(world.task?.kind)){state(policy.classify(latest,mood));worldKind="talking";}
     clearTimeout(timer);
     timer=setTimeout(()=>{bubble.hidden=true;if(automatic&&!world.task)state("idle")},speechUntil-performance.now());
   }
