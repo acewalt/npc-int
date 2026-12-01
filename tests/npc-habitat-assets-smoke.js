@@ -7,6 +7,10 @@ class Bounds{constructor(){this.min=new V(-1,-.5,-1);}setFromObject(){return thi
 const T={Group,Box3:Bounds,Vector3:V};
 async function run(){
  assert.equal(catalog.length,595);
+ assert.equal(A.orientation({asset:"chairs/chair_08",yaw:0}).meshYaw,Math.PI);
+ assert.equal(A.orientation({asset:"chairs/chair_04",yaw:Math.PI/2}).facing,Math.PI/2);
+ assert.equal(A.orientation({asset:"interiors/table",yaw:0}).meshYaw,0);
+ assert.equal(A.orientation({asset:"chairs/chair_04",yaw:0,yawOffset:0}).meshYaw,0);
  for(const [id,b] of Object.entries(A.stations)){assert.ok(W.objects.some(o=>o.id===id));assert.ok(catalog.some(a=>a.id===b.asset&&!a.componente_revisar));assert.ok(b.actions.length>0);}
  assert.equal(A.fitScale([2,1,4],[1,2,1]),.25);assert.equal(A.fitScale([1,0,1],[2,1,2]),2);assert.throws(()=>A.fitScale([0,0,0],[1,1,1]));
  const parent=new Group(),fallback=new Group(),badFallback=new Group(),jobs=[];
