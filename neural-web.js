@@ -311,6 +311,7 @@
 
   function contextFor(userText,symbolicDraft){
     return {
+      embodied:window.NpcIntEmbodiedWorld?.snapshot?.()?(()=>{const s=window.NpcIntEmbodiedWorld.snapshot();return {activity:s.activity,goal:s.goal,needs:s.needs,inventory:s.inventory,last:s.last};})():null,
       identity:{name:brain.identity?.name||"NIA-01",kind:brain.identity?.kind||"NPC cognitivo local",purpose:brain.identity?.purpose||"comprender el entorno"},
       input:userText,
       relation:{name:brain.relation?.name||"Jugador",familiarity:brain.relation?.familiarity??0,trust:brain.relation?.trust??0},
@@ -411,7 +412,7 @@
     ];
 
     const embodied=window.NpcIntEmbodiedWorld?.snapshot?.();
-    if(embodied)lines.push("Estado físico comprobable: "+JSON.stringify({activity:embodied.activity,goal:embodied.goal,target:embodied.target,last:embodied.last,energy:Math.round(embodied.energy*100)})+". No afirmes ejecutar acciones que no estén registradas.");
+    if(embodied)lines.push("Estado físico comprobable: "+JSON.stringify({activity:embodied.activity,goal:embodied.goal,target:embodied.target,last:embodied.last,energy:Math.round(embodied.energy*100),needs:embodied.needs,inventory:embodied.inventory,knownObjects:Object.keys(embodied.objectMemory||{})})+". No afirmes ejecutar acciones que no estén registradas.");
     if(draft.trusted&&draft.text)lines.push(`Respuesta simbólica que debes respetar: ${draft.text}`);
 
     if(history.length){
