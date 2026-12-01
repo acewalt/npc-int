@@ -103,8 +103,12 @@
     const recent=this.goalLog.slice(-6);
     const add=(key,label,reason,score,steps)=>{
       if(!steps.length||steps.some(s=>!available(s.kind)))return;
+      const family=key.split(":")[0];
       const repetition=recent.filter(g=>g.key===key).length;
-      out.push({key,label,reason,score:score-.18*repetition,steps});
+      const familyRepetition=recent.filter(g=>g.key.split(":")[0]===family).length;
+      const previous=this.goalLog.findLast(g=>g.key===key&&g.status==="completed");
+      const freshness=previous?Math.max(0,1-(this.age-previous.age)/120):0;
+      out.push({key,label,reason,score:score-.18*repetition-.13*familyRepetition-.20*freshness,steps});
     };
     const go=p=>current?.id===p.id?[]:move?[{kind:move,target:p.id}]:null;
     for(const p of places){
