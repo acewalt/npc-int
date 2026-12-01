@@ -138,3 +138,14 @@ for(const seed of [.2,.6,.9]){
  assert.ok(W.clear(w.position,w.position));
 }
 console.log("Post-project quiet time and reduced routine repetition OK");
+
+for(const seed of [.2,.6,.9]){
+ const w=new W.World(()=>seed),ctx={autonomous:true,available:["walk","run","rest","observe","interact","dance","jump"],compact:true};
+ for(let i=0;i<36000;i++){w.step(.1,ctx);w.drain();}
+ assert.ok(w.achievements.length===3);
+ assert.ok(w.findings.length>=3);assert.ok(w.findings.length<=W.objects.length);
+ for(const f of w.findings){const q=w.research[f.id];assert.equal(q.status,"resolved");assert.ok(Math.abs(q.first.before-q.second.before)>=.18);}
+ assert.ok(w.dayState().number>=10);
+ const copy=new W.World();assert.ok(copy.restore(JSON.parse(JSON.stringify(w.save()))));assert.equal(copy.findings.length,w.findings.length);assert.equal(copy.dayState().number,w.dayState().number);
+}
+console.log("Experience-generated investigations, factual findings and day cycle OK");
