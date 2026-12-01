@@ -173,9 +173,9 @@ console.log("Wear-driven events and bounded planner advice OK");
 
 const farm=new W.World(()=>.3);farm.farmEnabled=true;
 assert.equal(farm.farmAction("crop1"),"Sembrar");assert.ok(farm.farmUse("crop1",farm));assert.equal(farm.farm.seeds,5);assert.equal(farm.farmAction("crop1"),null);
-for(let i=0;i<760;i++)farm.tickFarm(.1);
+for(let i=0;i<1100;i++){farm.age+=.1;farm.tickFarm(.1);}
 assert.equal(farm.farmAction("crop1"),"Regar");assert.ok(farm.farm.plots[0].growth<1);assert.ok(farm.farmUse("crop1",farm));
-for(let i=0;i<760;i++)farm.tickFarm(.1);
+for(let i=0;i<3600&&farm.farm.plots[0].stage!=="ready";i++){farm.age+=.1;if(farm.farmAction("crop1")==="Regar")farm.farmUse("crop1",farm);farm.tickFarm(.1);}
 assert.equal(farm.farmAction("crop1"),"Cosechar");assert.ok(farm.farmUse("crop1",farm));assert.equal(farm.farm.produce,8);
 farm.needs.hunger=.9;assert.ok(farm.farmUse("meal",farm));assert.ok(farm.needs.hunger<.2);assert.equal(farm.farm.meals,4);
 assert.ok(farm.farmUse("kitchen",farm));assert.equal(farm.farm.meals,8);
@@ -208,3 +208,11 @@ assert.ok(comfort.farmUse("tv",comfort));assert.ok(comfort.needs.boredom<.3);
 const other=comfort.residents[0];other.hygiene=.9;assert.ok(comfort.farmUse("wash",other));assert.ok(other.hygiene<.3);
 const comfortCopy=new W.World();assert.ok(comfortCopy.restore(JSON.parse(JSON.stringify(comfort.save()))));assert.equal(comfortCopy.needs.hygiene,comfort.needs.hygiene);assert.equal(comfortCopy.residents[0].hygiene,other.hygiene);
 console.log("Hygiene, laundry, entertainment and state persistence OK");
+
+const clock=new W.World();assert.equal(clock.dayState().clock,"06:00");clock.age=90;assert.equal(clock.dayState().clock,"12:00");assert.ok(clock.dayState().light>.99);clock.age=270;assert.equal(clock.dayState().clock,"00:00");assert.equal(clock.dayState().light,0);
+const daylight=new W.World(),night=new W.World();daylight.age=90;night.age=270;for(const f of [daylight,night]){f.farmEnabled=true;f.farmUse("crop1",f);f.farmUse("crop2",f);f.tickFarm(10);}
+assert.ok(daylight.farm.plots[0].growth>night.farm.plots[0].growth);assert.ok(daylight.farm.plots[0].growth>daylight.farm.plots[1].growth);
+daylight.farm.plots[0].water=0;const growth=daylight.farm.plots[0].growth;daylight.tickFarm(10);assert.equal(daylight.farm.plots[0].growth,growth);
+const reserve=new W.World();reserve.farmEnabled=true;reserve.residents[0].activity="meal";assert.equal(reserve.stationOwner("meal"),"luma");assert.ok(!reserve.canReserve("meal","teo"));assert.ok(!reserve.requestObject("meal"));reserve.residents[0].activity=null;assert.ok(reserve.requestObject("meal"));assert.equal(reserve.stationOwner("meal"),"nia");
+const vital=new W.World();vital.farmEnabled=true;vital.needs.hunger=.96;vital.deliberate({available:["walk","interact","rest"]});assert.equal(vital.activeGoal.key,"vital:meal");
+console.log("Solar clock, species growth, water dependency, reservations and urgent needs OK");
