@@ -12,7 +12,7 @@
   document.addEventListener("visibilitychange",()=>{if(document.hidden)saveLife();});
   let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null,dayLight=null,nightSky=null,planningJob=null,lastPlanning=0,rigIK=null,heldCup=null,ikEnabled=false;
   const residentMeshes=new Map(),stationMeshes=new Map(),labels3D=[],farmMeshes=new Map(),communityMeshes=new Map();
-  let habitatAssets=null,foodDisplay=null,assetInitError="",niaPose=null;const roomLights=[],farmSoils=new Map();let ambientLight=null;let simRate=1;
+  let habitatAssets=null,foodDisplay=null,assetInitError="",niaPose=null,niaSeatBlend=0;const roomLights=[],farmSoils=new Map();let ambientLight=null;let simRate=1;
   const DEFAULT_FBX="NPC.fbx";
   const FBX_CANDIDATES=[DEFAULT_FBX,"npc.fbx"];
   world.farmEnabled=true;world.communityEnabled=true;
@@ -143,7 +143,7 @@
         if(now>=speechUntil&&!replyPending){bubble.hidden=true;bx=by=null;}
         else if(!replyPending&&!bubble.hidden&&now>=pageAt&&pageIndex<pages.length-1){pageIndex++;showPage(now);}
         if(current){time.value=String(current.time);duration.textContent=current.time.toFixed(2)+" / "+current.getClip().duration.toFixed(2)+" s"}
-        controls.update();scene.updateMatrixWorld(true);if(body&&automatic&&!paused){body.position.y=0;const p=niaPose;if(p?.seat&&world.task){const weight=Math.min(1,Math.max(0,(world.task.duration-world.task.elapsed)/1.15));alignSeat(body,model,p.seat,dt,weight);}}updateEmbodiment(dt);camera.updateMatrixWorld(true);anchor(dt);renderer.render(scene,camera);
+        controls.update();scene.updateMatrixWorld(true);if(body&&automatic&&!paused){body.position.y=0;const p=niaPose;if(p?.seat&&world.task){const weight=Math.min(1,Math.max(0,(world.task.duration-world.task.elapsed)/1.15));niaSeatBlend=W.smooth(niaSeatBlend,weight,dt,5);alignSeat(body,model,p.seat,dt,niaSeatBlend);}else niaSeatBlend=0;}updateEmbodiment(dt);camera.updateMatrixWorld(true);anchor(dt);renderer.render(scene,camera);
       }
       requestAnimationFrame(frame);
     })().catch(e=>{initPromise=null;throw e});
@@ -222,7 +222,8 @@
     foodDisplay=new THREE.Group();scene.add(foodDisplay);
     slot("plate","interiors/plate",[5,.79,14.7],[.3,.06,.3],foodDisplay,null,()=>foodDisplay.visible,null,0,"station-meal");
     slot("food","foods/bread_03",[5,.83,14.7],[.18,.10,.18],foodDisplay,null,()=>foodDisplay.visible,null,0,"plate",.005);
-    decor("club-sofa","interiors/couch",-5.7,15.35,1.7,.95,.86,Math.PI);
+    decor("dining-chair-front","chairs/chair_08",5,13.85,.48,.94,.52,0);
+    decor("club-sofa","interiors/couch",-5.7,15.35,1.7,.95,.86,Math.PI/2);
     decor("club-table","deds_others/table_42",-6.4,14.35,.62,.62,.6);
     decor("club-cabinet","interiors/cabinet_1",-3.8,14.6,.75,.75,.55);
     decor("bath-mirror","interiors/mirror",-15.1,-13,.55,1.3,.25);
@@ -264,6 +265,7 @@
     const glow=new THREE.PointLight(0xffbf75,1.1,3);glow.position.y=.38;roomLamp.add(glow);
     roomAtlas=new THREE.Group();scene.add(roomAtlas);roomAtlas.visible=false;decor("nia-atlas","entertainment/book_03",14.5,-.8,.28,.09,.38,0,roomAtlas,.67,()=>roomAtlas.visible);
     roomPlant=new THREE.Group();roomPlant.position.set(-6.8,0,5.4);scene.add(roomPlant);decor("garden-project-plant","interiors/plant_1",0,0,.55,.95,.55,0,roomPlant);
+    for(const [id,asset,x,z,support,size] of [["nia-monitor","interiors/pc_monitor",14.5,-1.15,"station-desk",[.48,.44,.22]],["nia-keyboard","interiors/keyboard",14.25,-.85,"station-desk",[.35,.05,.15]],["luma-study-book","entertainment/book_04",-15.45,-2.35,"luma-desk",[.26,.08,.24]],["teo-study-book","entertainment/book_02",14.45,-9.65,"teo-desk",[.25,.07,.22]],["radio-record","interiors/vinyl_record",.12,7.45,"radio-stand",[.23,.04,.23]],["kitchen-jar","interiors/jar_1",-1.6,15,"kitchen-cabinet",[.14,.23,.14]],["kitchen-bottle","interiors/bottle_1",-1.34,15,"kitchen-cabinet",[.12,.25,.12]]])slot(id,asset,[x,.7,z],size,scene,null,null,null,0,support,.005);
     const tiles=window.NpcIntHabitatAssets.partitionSlabs(slabs),floorMaterials=new Map();for(const t of tiles){if(!floorMaterials.has(t.color))floorMaterials.set(t.color,new THREE.MeshStandardMaterial({color:t.color,roughness:.94}));const mesh=new THREE.Mesh(new THREE.PlaneGeometry(t.w,t.d),floorMaterials.get(t.color));mesh.rotation.x=-Math.PI/2;mesh.position.set(t.x,.027,t.z);scene.add(mesh);}
     for(const [x,z] of [[-16,5],[-16,14],[16,14],[16,-15],[-3,-15],[3,-15],[-6,2],[6,2]]){cyl(x,.7,z,.16,.22,1.4,0x786344);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.85,1),new THREE.MeshStandardMaterial({color:0x547c48}));crown.position.set(x,1.9,z);scene.add(crown);}
   }
@@ -283,18 +285,26 @@
     }
   }
   // Seat coordinates are render-space contact targets, not walkable destinations.
-  const seatSlots={seat:"station-seat",bench:"station-bench",meal:"dining-chair-0",tv:"club-sofa",desk:"nia-chair",book:"library-chair",hobbyStudy:"library-chair"};
-  const seatDirection={seat:Math.PI,bench:0,meal:Math.PI/2,tv:Math.PI,desk:Math.PI/2,book:Math.PI/2,hobbyStudy:Math.PI/2};
+  const seatSlots={seat:"station-seat",bench:"station-bench",meal:"dining-chair-front",tv:"club-sofa",desk:"nia-chair",book:"library-chair",hobbyStudy:"library-chair"};
+  const seatDirection={seat:Math.PI,bench:0,meal:0,tv:Math.PI/2,desk:Math.PI/2,book:Math.PI/2,hobbyStudy:Math.PI/2};
   function seatContact(activity){
     const entry=habitatAssets?.loaded.get(seatSlots[activity]);if(!entry)return null;
     const m=entry.mesh,sz=m.userData.fittedSize;if(!sz)return null;
     const pos=m.getWorldPosition(new THREE.Vector3()),yaw=seatDirection[activity]||0;
     return {x:pos.x,z:pos.z,y:pos.y+Math.min(.53,Math.max(.32,sz[1]*.46)),yaw};
   }
+  function interactionYaw(id,activity){
+    const actor=world.socialActor(id),slot=habitatAssets?.loaded.get("station-"+activity);
+    const p=slot?.mesh?.getWorldPosition(new THREE.Vector3());
+    if(p&&Math.hypot(p.x-actor.position.x,p.z-actor.position.z)>.1)return Math.atan2(p.x-actor.position.x,p.z-actor.position.z);
+    return null;
+  }
   function activityPose(id,activity,remaining){
     if(!activity)return null;
     const phase=remaining<1.15&&remaining>=0?"exit":"work";
     const seated=seatSlots[activity]&&seatContact(activity);
+    if(seated){const actor=world.socialActor(id);if(Math.hypot(seated.x-actor.position.x,seated.z-actor.position.z)>2.3)return null;
+      if(["book","hobbyStudy"].includes(activity)&&id!=="nia"&&(world.task?.object?.id==="book"||world.residents.some(p=>p.id!==id&&p.id<id&&p.hobby==="study"&&!p.path.length)))return null;}
     const variant=Math.floor(world.age/30)%3;
     const clip=policy.activityClip(clips,activity==="hobbyStudy"?"book":activity,phase,variant);
     if(!clip)return null;
@@ -306,12 +316,12 @@
     const hip=rig.getObjectByName("mixamorigHips")||rig.getObjectByName("Hips")||rig.getObjectByName("pelvis")||(()=>{let bone=null;rig.traverse(n=>{if(!bone&&n.isBone&&/(hips|pelvis)$/i.test(n.name))bone=n;});return bone;})();
     if(!hip)return;
     root.updateMatrixWorld(true);const p=hip.getWorldPosition(new THREE.Vector3());
-    root.position.x+=(contact.x-p.x)*weight;root.position.z+=(contact.z-p.z)*weight;root.position.y+=(contact.y-p.y)*weight;
+    root.position.x+=(contact.x-p.x)*weight;root.position.z+=(contact.z-p.z)*weight;root.position.y+=(contact.y+.07-p.y)*weight;
   }
   function updateEmbodiment(dt){
     for(const person of world.residents){
       const m=residentMeshes.get(person.id);if(!m)continue;
-      const dx=person.position.x-m.group.position.x,dz=person.position.z-m.group.position.z,distance=Math.hypot(dx,dz),speed=dt>0?distance/dt:0;
+      const last=m.logicalPosition||person.position,dx=person.position.x-last.x,dz=person.position.z-last.z,distance=Math.hypot(dx,dz),speed=dt>0?distance/dt:0;m.logicalPosition={...person.position};
       if(distance>.0001&&distance<.3){const heading=Math.atan2(dx,dz);m.group.rotation.y+=W.angleDelta(heading,m.group.rotation.y)*(1-Math.exp(-dt*10));}
       m.group.position.set(person.position.x,0,person.position.z);
       const moving=person.path.length>0&&distance>.0001&&distance<.3;
@@ -320,11 +330,11 @@
         const pose=activityPose(person.id,act,person.actionUntil-world.age);
         const social=world.community.conversation,partner=social?.actors.includes(person.id)?social.actors.find(id=>id!==person.id):null;
         if(partner){const p=world.socialPosition(partner);m.group.rotation.y+=W.angleDelta(Math.atan2(p.x-person.position.x,p.z-person.position.z),m.group.rotation.y)*(1-Math.exp(-dt*10));}
-        else if(pose?.seat)m.group.rotation.y+=W.angleDelta(pose.seat.yaw,m.group.rotation.y)*(1-Math.exp(-dt*10));
+        else if(pose?.seat)m.group.rotation.y+=W.angleDelta(pose.seat.yaw,m.group.rotation.y)*(1-Math.exp(-dt*10));else if(act){const yaw=interactionYaw(person.id,act);if(Number.isFinite(yaw))m.group.rotation.y+=W.angleDelta(yaw,m.group.rotation.y)*(1-Math.exp(-dt*10));}
         m.avatar.root.rotation.y=modelFacing;
         const talking=!moving&&social?.actors[social.index%2]===person.id;
         window.NpcIntResidentRig.update(m.avatar,dt,moving?speed:0,world.gait,talking?"talk":pose?"activity":null,talking?null:pose?.clip);
-        if(pose?.seat){const weight=Math.min(1,Math.max(0,(person.actionUntil-world.age)/1.15));alignSeat(m.group,m.avatar.model,pose.seat,dt,weight);}
+        m.seatBlend=W.smooth(m.seatBlend||0,pose?.seat?Math.min(1,Math.max(0,(person.actionUntil-world.age)/1.15)):0,dt,5);if(pose?.seat)alignSeat(m.group,m.avatar.model,pose.seat,dt,m.seatBlend);
       }
       else{const swing=moving?Math.sin(world.age*8)*.45:0;m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;}
     }
@@ -383,7 +393,8 @@
     const deltaX=snap.position.x-before.x,deltaZ=snap.position.z-before.z;
     const actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;
     body.position.x=snap.position.x;body.position.z=snap.position.z;body.position.y=0;
-    const seatYaw=niaPose?.seat?.yaw;const look=Number.isFinite(seatYaw)&&world.task?.kind==="interact"?seatYaw:attentive&&!["jump","interact"].includes(world.task?.kind)&&camera?Math.atan2(camera.position.x-body.position.x,camera.position.z-body.position.z):snap.yaw;
+    const conversation=world.community.conversation,partner=conversation?.actors.includes("nia")?world.socialPosition(conversation.actors.find(id=>id!=="nia")):null;
+    const seatYaw=niaPose?.seat?.yaw,objectYaw=world.task?.object?interactionYaw("nia",world.task.object.id):null;const look=partner?Math.atan2(partner.x-world.position.x,partner.z-world.position.z):Number.isFinite(seatYaw)&&world.task?.kind==="interact"?seatYaw:Number.isFinite(objectYaw)?objectYaw:attentive&&!["jump","interact"].includes(world.task?.kind)&&camera?Math.atan2(camera.position.x-body.position.x,camera.position.z-body.position.z):actualSpeed>.04?Math.atan2(deltaX,deltaZ):snap.yaw;
     body.rotation.y+=W.angleDelta(look+modelFacing,body.rotation.y)*(1-Math.exp(-dt*11));
     if(follow&&(deltaX||deltaZ)){controls.target.x+=deltaX;controls.target.z+=deltaZ;camera.position.x+=deltaX;camera.position.z+=deltaZ;}
     const task=world.task,kind=task?.kind||"";
@@ -407,7 +418,7 @@
 
     for(const e of world.drain()){if(e.type==="complete"){try{brain.remember("world",e.description,.44);}catch{} }else if(e.type==="goal-result"){try{brain.remember("world-goal",e.label+" — "+e.status+" ("+e.completedSteps+"/"+e.totalSteps+")",.55);}catch{}} }
     $("[data-goal]").textContent=snap.goal+(snap.plan?" · "+Math.min(snap.plan.cursor+1,snap.plan.steps.length)+"/"+snap.plan.steps.length:"");
-    $("[data-world-status]").textContent=(task?.object?(task.farmAction||"Usando")+" · "+task.object.name:task?W.labels[task.kind]:busy?"En conversación":"En reposo")+" · "+Math.floor(snap.age)+" s de vida";
+    $("[data-world-status]").textContent=(task?.object?(task.farmAction||"Usando")+" · "+task.object.name:task?W.labels[task.kind]:busy?"En conversación":"En reposo")+(task&&!task.target&&task.duration?" · "+Math.min(100,Math.round(task.elapsed/task.duration*100))+"%":"")+" · "+world.dayState().clock;
     $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares observados "+Object.values(snap.siteMemory).filter(m=>m.observations>0).length+"/"+W.places.length+" · metas "+snap.goalHistory.filter(g=>g.status==="completed").length;
     if(now-lastPanel>=300){lastPanel=now;updatePanel(world.snapshot());scheduleDeliberation(now,available);}
     if(attentive)$("[data-world-status]").textContent="Atendiendo · "+Math.floor(snap.age)+" s de vida";
