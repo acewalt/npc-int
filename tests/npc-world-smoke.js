@@ -184,7 +184,7 @@ assert.ok(simFarm.farm.harvests>0);assert.ok(simFarm.farm.cooked>0);assert.ok(si
 const reFarm=new W.World();assert.ok(reFarm.restore(JSON.parse(JSON.stringify(simFarm.save()))));assert.equal(reFarm.farm.harvests,simFarm.farm.harvests);assert.equal(reFarm.residents[0].foodEaten,simFarm.residents[0].foodEaten);
 console.log("Farm lifecycle, food consumption, residents, persistence OK");
 
-const socialWorld=new W.World(()=>.2);socialWorld.communityEnabled=true;socialWorld.farmEnabled=true;socialWorld.residents.forEach(p=>{p.position={x:0,z:0};p.socialNeed=.8;});
+const socialWorld=new W.World(()=>.8);socialWorld.communityEnabled=true;socialWorld.farmEnabled=true;socialWorld.residents.forEach(p=>{p.position={x:0,z:0};p.socialNeed=.8;});
 assert.ok(socialWorld.beginConversation("luma","teo"));assert.equal(socialWorld.community.dialogue.length,1);socialWorld.age=10;socialWorld.finishConversation();assert.ok(socialWorld.relation("luma","teo").trust>.5);
 socialWorld.residents[0].privateFood=1;assert.ok(socialWorld.transferMeal("luma","teo"));assert.equal(socialWorld.residents[0].privateFood,0);assert.equal(socialWorld.residents[1].privateFood,1);
 assert.equal(socialWorld.communityContribution("nia","table","taller"),false);
@@ -192,3 +192,10 @@ const society=new W.World(()=>.4);for(let i=0;i<36000;i++){society.step(.1,{exte
 assert.ok(society.community.projects.some(p=>p.done));assert.ok(society.community.dialogue.length>0);assert.ok(society.residents.every(p=>p.foodEaten>0));
 const socialCopy=new W.World();assert.ok(socialCopy.restore(JSON.parse(JSON.stringify(society.save()))));assert.equal(socialCopy.community.dialogue.length,society.community.dialogue.length);assert.equal(socialCopy.community.projects.filter(p=>p.done).length,society.community.projects.filter(p=>p.done).length);
 console.log("Community relationships, resource exchange, projects and persistence OK");
+
+const contrib=new W.World(()=>.2);contrib.communityEnabled=true;contrib.farmEnabled=true;
+for(const def of W.communityProjects){for(const step of def.steps){const actor=contrib.socialActor(step.actor),loc=W.places.find(p=>p.id===step.site);actor.position={x:loc.x,z:loc.z};assert.ok(contrib.communityContribution(step.actor,def.id,step.site));}}
+assert.ok(contrib.community.projects.every(p=>p.done));assert.equal(contrib.community.parts,0);
+const debate=new W.World(()=>.1);debate.communityEnabled=true;debate.farmEnabled=true;debate.farm.meals=0;debate.farm.produce=0;debate.residents.forEach(p=>{p.position={x:0,z:0};p.socialNeed=.8;});
+assert.ok(debate.beginConversation("luma","teo"));assert.ok(debate.community.conversation.conflict);debate.finishConversation();assert.ok(debate.relation("luma","teo").trust<.5);assert.equal(debate.community.conflicts,1);
+console.log("Reserved project resources, distinct contributions and disagreement OK");
