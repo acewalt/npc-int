@@ -7,7 +7,7 @@
  const kinds=["walk","run","jump","dance","rest","observe","interact"];
  const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  const places=[{id:"centro",label:"centro",x:0,z:0},{id:"jardin",label:"jardín",x:-2.3,z:-1.8},{id:"observatorio",label:"observatorio",x:2.4,z:-1.4},{id:"descanso",label:"zona de descanso",x:-1.9,z:2.2},{id:"ventana",label:"mirador",x:2.2,z:2.1}];
- const BOUNDS=13.5;
+ const BOUNDS=17.5;
  places.push({id:"biblioteca",label:"biblioteca",x:-6,z:-5.4},{id:"fuente",label:"fuente",x:0,z:-6.5},{id:"taller",label:"taller",x:6,z:-5.4},{id:"huerto",label:"huerto",x:-6,z:5.4},{id:"plaza",label:"plaza musical",x:0,z:6.5},{id:"laboratorio",label:"laboratorio",x:6,z:5.4});
  places.push({id:"cuarto",label:"mi cuarto",x:6.7,z:0},{id:"escritorio",label:"escritorio del cuarto",x:7.6,z:-1.1},{id:"cama",label:"cama del cuarto",x:7.5,z:1.1});
  const farmPlaces=[{id:"parcela1",label:"parcela de zanahorias",x:-10.5,z:7},{id:"parcela2",label:"parcela de patatas",x:-10.5,z:10},{id:"parcela3",label:"parcela de tomates",x:-6.5,z:10.5},{id:"cocina",label:"cocina comunitaria",x:0,z:10.5},{id:"comedor",label:"comedor",x:4,z:10.5},{id:"terraza",label:"terraza de descanso",x:10.5,z:7},{id:"dormitorio",label:"dormitorio comunitario",x:11,z:-4.5},{id:"almacen",label:"almacén de semillas",x:-10.5,z:-7}];
@@ -49,7 +49,41 @@
  ];
  objects.push(...farmObjects);
  // Shared collision geometry: the rendered structures use these same rectangles.
- const obstacles=[{x:-12.65,z:-1.2,hx:.09,hz:1.55},{x:-11.5,z:-2.85,hx:1.15,hz:.09},{x:-11.5,z:.45,hx:1.15,hz:.09},{x:12.65,z:-9.6,hx:.09,hz:1.55},{x:11.5,z:-11.25,hx:1.15,hz:.09},{x:11.5,z:-7.95,hx:1.15,hz:.09},{x:-4.3,z:0,hx:.65,hz:1.8},{x:4.4,z:0,hx:.65,hz:1.8},{x:0,z:-4.2,hx:1.25,hz:.55},{x:0,z:4.2,hx:1.25,hz:.55},{x:7.35,z:-2.1,hx:1.1,hz:.09},{x:7.35,z:2.1,hx:1.1,hz:.09},{x:8.4,z:0,hx:.09,hz:2.1}];
+ const rooms=[
+ {id:"nia",x:13,z:0,w:5,d:5,door:"west",color:0xc6ad95},
+ {id:"luma",x:-14,z:-1.2,w:5,d:5,door:"east",color:0xb6a6cb},
+ {id:"teo",x:13,z:-8.5,w:5,d:5,door:"west",color:0xa4c7c4},
+ {id:"kitchen",x:0,z:13.8,w:4.5,d:4.5,door:"north",color:0xb8c3c8},
+ {id:"dining",x:5,z:13.8,w:4.5,d:4.5,door:"north",color:0xd2b997},
+ {id:"club",x:-5,z:13.8,w:4.5,d:4.5,door:"north",color:0xb6a6b8},
+ {id:"wash",x:-13.8,z:-12,w:4.5,d:4.5,door:"south",color:0xb2cbd3},
+ {id:"laundry",x:-8.6,z:-12,w:4.5,d:4.5,door:"south",color:0xc5c9cd},
+ {id:"library",x:-6,z:-6.9,w:4.4,d:3.8,door:"south",color:0xd4bda3},
+ {id:"workshop",x:6,z:-6.9,w:4.4,d:3.8,door:"south",color:0xb9b8aa},
+ {id:"common",x:13,z:6.5,w:5,d:4.8,door:"west",color:0xb9c9ab}
+ ];
+ const positions={cuarto:[12,0],escritorio:[13,-1.1],cama:[13,1.05],lumaHome:[-13,-1.2],teoHome:[12,-8.5],cocina:[0,13.5],comedor:[5,13.5],club:[-5,13.5],bano:[-13.3,-12],lavanderia:[-8.6,-12],community:[13,6.5],terraza:[9,9.3],dormitorio:[13,-13.8],almacen:[-13,5],parcela1:[-13,8],parcela2:[-13,11],parcela3:[-9,11],biblioteca:[-6,-6.3],taller:[6,-6.3]};
+ for(const p of places)if(positions[p.id]){[p.x,p.z]=positions[p.id];}
+ const obstacles=[];
+ for(const room of rooms){
+   const {x,z,w,d,door}=room,halfDoor=.9,t=.10;
+   for(const side of ["west","east","north","south"]){
+     const vertical=side==="west"||side==="east",c=vertical?x+(side==="west"?-w/2:w/2):z+(side==="north"?-d/2:d/2),span=vertical?d/2:w/2,mid=vertical?z:x;
+     const spans=side===door?[[-span,-halfDoor],[halfDoor,span]]:[[-span,span]];
+     for(const [lo,hi] of spans){if(hi<=lo)continue;const m=mid+(lo+hi)/2,h=(hi-lo)/2;obstacles.push(vertical?{x:c,z:m,hx:t,hz:h,wall:true,room:room.id}:{x:m,z:c,hx:h,hz:t,wall:true,room:room.id});}
+   }
+ }
+ const furnitureBounds=[
+ {x:14.5,z:1.15,hx:.55,hz:1.02},{x:14.5,z:-1.15,hx:.38,hz:.65},
+ {x:-15.45,z:-.45,hx:.55,hz:1.05},{x:-15.45,z:-2.35,hx:.38,hz:.62},
+ {x:14.45,z:-7.75,hx:.55,hz:1.05},{x:14.45,z:-9.65,hx:.38,hz:.62},
+ {x:0,z:14.7,hx:.47,hz:.39},{x:1.45,z:14.65,hx:.4,hz:.43},
+ {x:5,z:14.7,hx:.68,hz:.43},{x:-3.8,z:14.6,hx:.48,hz:.2},
+ {x:-13.3,z:-13.0,hx:.43,hz:.28},{x:-8.6,z:-13.1,hx:.43,hz:.43},
+ {x:-6,z:-7.02,hx:.53,hz:.19},{x:6,z:-7.02,hx:.6,hz:.35}
+ ];
+ obstacles.push(...furnitureBounds.map(o=>({...o,furniture:true})));
+
  const clear=(a,b,padding=.35)=>!obstacles.some(o=>{
    let lo=0,hi=1;for(const [axis,half] of [["x",o.hx+padding],["z",o.hz+padding]]){
     const delta=b[axis]-a[axis],min=o[axis]-half,max=o[axis]+half;
@@ -113,7 +147,7 @@
   constructor(random=Math.random){this.random=random;this.reset();}
   reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;this.needs={thirst:.24,boredom:.25,knowledge:.5,purpose:.45};this.objectMemory={};this.inventory={notes:0,parts:0};this.journal=[];this.contact=null;this.preferences.interact=.65;this.projects=Object.fromEntries(projects.map(p=>[p.id,{stage:0,readyAt:0,completedAt:null}]));this.achievements=[];this.episodes=[];this.turnSerial=0;this.goalCounts={};this.reflection="Todavía estoy descubriendo este lugar.";this.quietTime=0;this.lastReflection=0;this.identity={purpose:"Entender mi entorno y construir algo propio"};this.research={};this.findings=[];this.reference=null;this.requests={};this.percepts={};this.visible=[];this.traits={curiosity:.65,patience:.55,cooperation:.55,confidence:.5};this.residents=[{id:"luma",name:"Luma",role:"Investigadora",position:{x:-6,z:-5.4},energy:.8,goal:"",next:0,path:[],visits:{},trust:.5,meetings:0,lastMeeting:-100},{id:"teo",name:"Teo",role:"Constructor",position:{x:6,z:-5.4},energy:.8,goal:"",next:0,path:[],visits:{},trust:.5,meetings:0,lastMeeting:-100}];this.incidents=[];this.missions=[];this.maintenance={};this.completedReports=[];this.nextIncident=90;this.lastSense=0;this.advice=null;this.lastAdvice=null;this.communityEnabled=false;this.community={relations:{"luma:nia":{trust:.5,affinity:.5,meetings:0,conflicts:0,last:-100},"nia:teo":{trust:.5,affinity:.5,meetings:0,conflicts:0,last:-100},"luma:teo":{trust:.5,affinity:.5,meetings:0,conflicts:0,last:-100}},dialogue:[],projects:communityProjects.map(p=>({id:p.id,stage:0,done:false,parts:0,contributions:[]})),parts:0,exchanges:0,lastSocialCheck:0,conversation:null,conflicts:0,hobbies:{nia:{music:.55,study:.6,garden:.5},luma:{music:.25,study:.8,garden:.65},teo:{music:.65,study:.25,garden:.5}},activities:{nia:0,luma:0,teo:0},hobbyLast:{nia:{},luma:{},teo:{}}};this.farmEnabled=false;this.needs.hunger=.18;this.needs.fatigue=.12;this.needs.hygiene=.16;this.needs.laundry=.12;this.farm={seeds:6,produce:3,meals:5,harvests:0,cooked:0,eaten:0,plots:["zanahorias","patatas","tomates"].map((crop,i)=>({id:"crop"+(i+1),crop,growth:0,water:0,stage:"empty"}))};for(const person of this.residents){person.hunger=.20;person.fatigue=.12;person.thirst=.18;person.hygiene=.16;person.laundry=.12;person.boredom=.22;person.activity=null;person.actionUntil=0;person.foodEaten=0;person.socialNeed=.35;person.privateFood=0;person.home=person.id+"Home";person.hobby=null;person.communityTask=null;}}
   snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},needs:{...this.needs},farm:JSON.parse(JSON.stringify(this.farm)),farmEnabled:this.farmEnabled,communityEnabled:this.communityEnabled,community:JSON.parse(JSON.stringify(this.community)),reference:this.reference,requests:JSON.parse(JSON.stringify(this.requests)),perception:{visible:[...this.visible],memory:JSON.parse(JSON.stringify(this.percepts))},traits:{...this.traits},residents:this.residents.map(r=>({...r,position:{...r.position},path:r.path.map(p=>({...p})),visits:{...r.visits}})),incidents:this.incidents.map(i=>({...i})),missions:this.missions.map(m=>({...m,stages:[...m.stages]})),nextIncident:this.nextIncident,maintenance:{...this.maintenance},completedReports:[...this.completedReports],lastAdvice:this.lastAdvice,projects:this.projectSummary(),projectState:Object.fromEntries(Object.entries(this.projects).map(([k,v])=>[k,{...v}])),achievements:this.achievements.map(x=>({...x})),episodes:this.episodes.map(x=>({...x})),reflection:this.reflection,lastReflection:this.lastReflection,quietTime:this.quietTime,day:this.dayState(),research:Object.fromEntries(Object.entries(this.research).map(([k,v])=>[k,{...v,first:{...v.first},second:v.second?{...v.second}:null}])),findings:this.findings.map(f=>({...f})),identity:{...this.identity},goalCounts:{...this.goalCounts},objectMemory:Object.fromEntries(Object.entries(this.objectMemory).map(([k,v])=>[k,{...v}])),inventory:{...this.inventory},journal:this.journal.map(x=>({...x})),contact:this.contact?{...this.contact}:null,object:this.task?.object?.id||null,route:this.task?.path?.map(p=>({...p}))||[],energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
-  dayState(){const fraction=(this.age%360)/360;return {number:Math.floor(this.age/360)+1,phase:fraction<.25?"Mañana":fraction<.60?"Día":fraction<.75?"Atardecer":"Noche",fraction};}
+  dayState(){const fraction=(this.age%360)/360,hour=(6+fraction*24)%24,light=clamp(Math.sin((hour-6)*Math.PI/12),0,1),minutes=Math.floor(hour*60);return {number:Math.floor(this.age/360)+1,phase:hour<6||hour>=19?"Noche":hour<9?"Mañana":hour<17?"Día":"Atardecer",fraction,hour,light,clock:String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0")};}
   frameSnapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,energy:this.energy,social:this.social,goal:this.activeGoal?.label||this.goal,plan:this.activeGoal,siteMemory:this.siteMemory,goalHistory:this.goalLog,activity:this.task?.kind||"idle",target:this.task?.target?.label||null};}
   emit(type,data){this.events.push({type,age:this.age,...data});if(this.events.length>128)this.events.shift();if(["goal-created","goal-result","object-used","contact","milestone","reflection","discovery","incident","meeting","mission"].includes(type)){this.journal.push({type,age:this.age,text:data.label||data.description||data.reason||type});if(this.journal.length>100)this.journal.shift();}}
   drain(){return this.events.splice(0);}
@@ -126,6 +160,7 @@
     const path=target?route(this.position,target):null;
     if(target&&!path)return false;
     const object=kind==="interact"?objects.find(o=>o.id===objectId):null;
+    if(object&&this.farmEnabled&&!this.canReserve(object.id))return false;
     if(object?.farm&&(!this.farmEnabled||!this.farmAction(object.id)))return false;
     if(kind==="interact"&&(!object||this.nearby()?.id!==object.place))return false;
     if(!planned&&this.activeGoal)this.finishGoal("interrupted","Actividad alternativa");
@@ -286,6 +321,8 @@
     if(fault)answer+="Actualmente tiene una avería pendiente de reparación. ";
     return answer.trim();
   }
+  stationOwner(id){if(this.task?.object?.id===id)return "nia";return this.residents.find(p=>p.activity===(id==="water"?"drink":id))?.id||null;}
+  canReserve(id,actor="nia"){const owner=this.stationOwner(id);return !owner||owner===actor;}
   farmAction(id){
     const f=this.farm,p=f.plots.find(p=>p.id===id);
     if(p)return p.stage==="empty"?(f.seeds>0?"Sembrar":null):p.stage==="ready"?"Cosechar":p.water<.40?"Regar":null;
@@ -317,7 +354,7 @@
     this.needs.fatigue=clamp(this.needs.fatigue+dt*(this.task?.target?.id ? .0012 : .00065),0,1);
     if(this.needs.hunger>.85)this.energy=clamp(this.energy-dt*.003,0,1);
     if(this.task?.object?.type==="sleep")this.needs.fatigue=clamp(this.needs.fatigue-dt*.035,0,1);
-    for(const p of this.farm.plots)if(p.stage==="growing"&&p.water>0){p.growth=clamp(p.growth+dt/75,0,1);p.water=clamp(p.water-dt/110,0,1);if(p.growth>=1)p.stage="ready";}
+    for(const p of this.farm.plots)if(p.stage==="growing"&&p.water>0){const light=this.dayState().light,rate=({crop1:85,crop2:110,crop3:125})[p.id]||100;p.growth=clamp(p.growth+dt*(.20+.80*light)/rate,0,1);p.water=clamp(p.water-dt*(.45+.55*light)/115,0,1);if(p.growth>=1)p.stage="ready";}
   }
   farmReply(){const f=this.farm;return "Granja: "+f.plots.map(p=>p.crop+" "+(p.stage==="empty"?"sin sembrar":p.stage==="ready"?"listas para cosechar":Math.round(p.growth*100)+"% de crecimiento")).join(", ")+". Almacén: "+f.seeds+" semillas, "+f.produce+" verduras y "+f.meals+" comidas. Hemos cosechado "+f.harvests+" veces.";}
   socialActor(id){return id==="nia"?this:this.residents.find(p=>p.id===id);}
@@ -374,7 +411,7 @@
     const f=this.farm;
     if(this.communityEnabled&&person.privateFood&&person.hunger>.5){person.privateFood--;person.hunger=clamp(person.hunger-.74,0,1);person.foodEaten++;f.eaten++;return null;}
     if(person.hunger>.55&&this.farmAction("meal"))return "meal";
-    if(person.fatigue>.60)return this.communityEnabled?person.home:"bunk";
+    if(person.fatigue>(this.dayState().phase==="Noche"?.40:.66))return this.communityEnabled?person.home:"bunk";
     if(person.energy<.50)return "seat";
     if(person.hygiene>.66)return "wash";if(person.laundry>.68)return "laundry";
     if(f.meals<4&&this.farmAction("kitchen"))return "kitchen";
@@ -402,7 +439,7 @@
       }
       if(person.path.length){const p=person.path[0],dx=p.x-person.position.x,dz=p.z-person.position.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.66);if(d>0){person.position.x+=dx/d*move;person.position.z+=dz/d*move;}person.energy=clamp(person.energy-dt*.007,0,1);if(d<=move+.001){person.position={...p};person.path.shift();if(!person.path.length){person.visits[person.goal]=(person.visits[person.goal]||0)+1;person.next=this.age+12;if(person.activity)person.actionUntil=this.age+(person.activity===person.home?22:person.activity==="community"?7:person.activity==="hobby"?12:objects.find(o=>o.id===person.activity)?.duration||3);}}}
       else{person.energy=clamp(person.energy+dt*.018,0,1);if(this.age>=person.next&&!person.activity){const farmId=this.farmEnabled?(person.thirst>.68?"drink":this.residentFarmChoice(person)):null;
-      if(farmId){const o=objects.find(o=>o.id===(farmId==="drink"?"water":farmId)),loc=places.find(p=>p.id===(farmId===person.home?person.home:o?.place)),path=loc&&route(person.position,loc);if(path){person.activity=farmId;person.farmVerb=this.farmAction(farmId);person.goal=loc.id;person.path=path;person.actionUntil=this.age+(o?.duration||22);person.next=this.age+2;continue;}}
+      if(farmId&&this.canReserve(farmId==="drink"?"water":farmId,person.id)){const o=objects.find(o=>o.id===(farmId==="drink"?"water":farmId)),loc=places.find(p=>p.id===(farmId===person.home?person.home:o?.place)),path=loc&&route(person.position,loc);if(path){person.activity=farmId;person.farmVerb=this.farmAction(farmId);person.goal=loc.id;person.path=path;person.actionUntil=this.age+(o?.duration||22);person.next=this.age+2;continue;}}
       if(this.communityEnabled&&this.socialComfort(person.id)){
         const job=this.communityChoice(person.id);
         if(job){const loc=places.find(p=>p.id===job.site),path=route(person.position,loc);if(path){person.activity="community";person.communityTask=job;person.goal=loc.id;person.path=path;person.next=this.age+2;person.actionUntil=this.age+7;continue;}}
@@ -533,10 +570,10 @@
     }
     if(available("interact"))for(const o of objects){
       if(o.farm)continue;
-      const p=places.find(p=>p.id===o.place),r=go(p);if(!r)continue;
+      const p=places.find(p=>p.id===o.place),r=go(p);if(!r||this.farmEnabled&&!this.canReserve(o.id))continue;
       const urgency=o.need==="energy"?1-this.energy:this.needs[o.need],m=this.objectMemory[o.id];
       if(m&&urgency<(settled?.65:.35))continue;
-      if(o.id==="bed"&&this.energy>.55)continue;
+      if(o.id==="bed"&&this.energy>.55&&(!this.farmEnabled||this.needs.fatigue<.45))continue;
       const distance=Math.hypot(p.x-this.position.x,p.z-this.position.z);
       add("use:"+o.id,"Usar "+o.name,m?"Satisfacer una necesidad mediante experiencia conocida":"Descubrir la función de un objeto",
         .48+urgency*1.2+(m?0:.2)-.035*distance-.2*risk,[...r,{kind:"interact",object:o.id}]);
@@ -561,9 +598,9 @@
       add("mission:"+m.id+":"+m.stage,m.name+" · "+o.name,m.reason,1.05+(m.incident?.3:0)+.18*this.traits.curiosity-.025*Math.hypot(p.x-this.position.x,p.z-this.position.z),[...r,{kind:"interact",object:o.id}]);
     }
     if(this.farmEnabled&&available("interact"))for(const o of farmObjects){
-      const action=this.farmAction(o.id);if(!action||this.residents.some(person=>person.activity===o.id&&o.type==="farm"))continue;const p=places.find(p=>p.id===o.place),r=go(p);if(!r)continue;
+      const action=this.farmAction(o.id);if(!action||!this.canReserve(o.id))continue;const p=places.find(p=>p.id===o.place),r=go(p);if(!r)continue;
       const f=this.farm,stock=f.meals+f.produce;
-      let score=o.id==="meal"?(this.needs.hunger>.42?.65+2.0*this.needs.hunger:0):o.id==="bunk"?(this.needs.fatigue>.40?.5+1.8*this.needs.fatigue:0):o.id==="seat"?(this.energy<.58?.65+1.4*(1-this.energy):0):o.id==="kitchen"?(f.meals<6?.95+.6*this.needs.hunger:0):o.id==="seeds"?.9:o.id==="wash"?(this.needs.hygiene>.45?.6+1.5*this.needs.hygiene:0):o.id==="laundry"?(this.needs.laundry>.5?.5+1.5*this.needs.laundry:0):o.id==="tv"?(this.needs.boredom>.55?.45+this.needs.boredom:0):(stock<18||action!=="Sembrar")?1.0+(action==="Cosechar"?.5:0)+(stock<5?.65:0):0;
+      let score=o.id==="meal"?(this.needs.hunger>.42?.65+2.0*this.needs.hunger:0):o.id==="bunk"?(this.needs.fatigue>(this.dayState().phase==="Noche"?.32:.50)?.5+1.8*this.needs.fatigue+(this.dayState().phase==="Noche"?.45:0):0):o.id==="seat"?(this.energy<.58?.65+1.4*(1-this.energy):0):o.id==="kitchen"?(f.meals<6?.95+.6*this.needs.hunger:0):o.id==="seeds"?.9:o.id==="wash"?(this.needs.hygiene>.45?.6+1.5*this.needs.hygiene:0):o.id==="laundry"?(this.needs.laundry>.5?.5+1.5*this.needs.laundry:0):o.id==="tv"?(this.needs.boredom>.55?.45+this.needs.boredom:0):(stock<18||action!=="Sembrar")?1.0+(action==="Cosechar"?.5:0)+(stock<5?.65:0):0;
       if(score>0)add("farm:"+o.id+":"+action,action+" · "+o.name,"Necesidades, recursos y estado real de la granja",score-.025*Math.hypot(p.x-this.position.x,p.z-this.position.z),[...r,{kind:"interact",object:o.id}]);
     }
     if(this.communityEnabled&&move&&this.socialComfort("nia")){
@@ -662,6 +699,6 @@
  }
  function pageText(text,limit=150){const words=String(text||"").trim().split(/\s+/).filter(Boolean),out=[];let page="";for(let word of words){while(word.length>limit){if(page){out.push(page);page="";}out.push(word.slice(0,limit));word=word.slice(limit);}if(!word)continue;if(page&&page.length+word.length+1>limit){out.push(page);page="";}page+=(page?" ":"")+word;}if(page)out.push(page);return out;}
  function smooth(current,target,dt,k=9){return current+(target-current)*(1-Math.exp(-k*Math.max(0,dt)));}
- const api={World,intent,mention,places,objects,farmPlaces,farmObjects,socialPlaces,communityProjects,projects,obstacles,route,clear,BOUNDS,labels,pageText,smooth,GAIT,angleDelta};
+ const api={World,intent,mention,places,rooms,objects,farmPlaces,farmObjects,socialPlaces,communityProjects,projects,obstacles,route,clear,BOUNDS,labels,pageText,smooth,GAIT,angleDelta};
  if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.NpcIntWorld=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
