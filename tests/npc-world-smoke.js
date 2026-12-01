@@ -74,3 +74,20 @@ for(const neuralEnabled of [false,true]){
  assert.ok(compares.every(g=>g.evidence?.length===2&&g.evidence.every(e=>e.observations>0)));
 }
 console.log("Goal diversity and recorded comparison evidence OK");
+
+for(const neuralEnabled of [false,true]){
+ const w=new W.World(()=>.2);w.start("walk","user","jardin");
+ w.step(.05,{autonomous:false});assert.ok(w.speed<W.GAIT.walk);
+ for(let i=0;i<300&&w.task;i++){w.step(.05,{autonomous:false});assert.ok(w.speed<=W.GAIT.walk+.001);}
+ assert.equal(w.position.x,-2.3);assert.equal(w.position.z,-1.8);assert.equal(w.speed,0);
+ assert.ok(w.setGait("walk",1.1));assert.equal(w.setGait("walk",NaN),false);
+ for(let i=0;i<900;i++){w.step(.1,{autonomous:true,neuralEnabled});w.drain();}
+ const saved=JSON.parse(JSON.stringify(w.save())), copy=new W.World(()=>.2);
+ assert.ok(copy.restore(saved));assert.equal(copy.age,w.age);assert.equal(copy.position.x,w.position.x);assert.equal(copy.goalLog.length,w.goalLog.length);assert.equal(copy.gait.walk,1.1);assert.equal(copy.speed,0);
+ assert.equal(copy.activeGoal?.cursor,w.activeGoal?.cursor);
+ assert.equal(copy.restore({version:1,age:NaN}),false);
+ for(let i=0;i<500;i++){copy.step(.1,{autonomous:true,neuralEnabled});copy.drain();}
+ assert.ok(copy.age>saved.age);
+ copy.reset();assert.equal(copy.age,0);assert.equal(copy.history.length,0);
+}
+console.log("In-place locomotion, arrival, calibration and life restore OK");
