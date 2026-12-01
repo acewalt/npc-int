@@ -356,7 +356,7 @@
   }
   lifeMind(id){return this.community.minds[id];}
   rememberLife(id,type,description,skill=null,credit=0){const m=this.lifeMind(id);if(!m)return; m.memories.push({age:this.age,type,text:String(description).slice(0,240)});if(m.memories.length>80)m.memories.shift();if(skill&&Object.hasOwn(m.skills,skill))m.skills[skill]=Math.min(100,m.skills[skill]+1);m.credits+=Math.max(0,credit);}
-  mood(id){const a=this.socialActor(id),n=id==="nia"?a.needs:a;if(n.hunger>.72)return "Hambriento";if(n.thirst>.72)return "Sediento";if(n.fatigue>.68||a.energy<.3)return "Agotado";if(n.boredom>.7)return "Aburrido";if(this.socialNeed(id)>.75)return "Busca compañía";return this.lifeMind(id).memories.at(-1)?.type==="conflict"?"Disgustado":"Tranquilo";}
+  mood(id){const a=this.socialActor(id),n=id==="nia"?a.needs:a;if(n.hunger>.72)return "Hambriento";if(n.thirst>.72)return "Sediento";if(n.fatigue>.68||a.energy<.3)return "Agotado";if(n.boredom>.7)return "Aburrido";if(this.socialNeed(id)>.75)return "Busca compañía";const last=this.lifeMind(id).memories.at(-1);return last?.type==="conflict"&&this.age-last.age<120?"Disgustado":"Tranquilo";}
   syncFood(){const f=this.farm;for(const [key,total,generic] of [["ingredients","produce","verduras"],["dishes","meals","estofado"]]){const bag=f[key];let sum=Object.values(bag).reduce((a,b)=>a+b,0);if(sum<f[total])bag[generic]=(bag[generic]||0)+f[total]-sum;else if(sum>f[total])for(const k of Object.keys(bag)){const take=Math.min(bag[k],sum-f[total]);bag[k]-=take;sum-=take;}}}
   recipe(){this.syncFood();const bag=this.farm.ingredients,items=Object.keys(bag).filter(k=>bag[k]>0).sort((a,b)=>bag[b]-bag[a]||a.localeCompare(b));if(this.farm.produce<2)return null;const first=items[0],second=items.find(k=>k!==first)||first;return {name:first===second?({zanahorias:"crema de zanahoria",patatas:"puré de patata",tomates:"sopa de tomate"})[first]||"estofado":"guiso de "+first+" y "+second,ingredients:[first,second]};}
   farmUse(id,actor){
@@ -382,7 +382,7 @@
     if(this.task?.object?.type==="sleep")this.needs.fatigue=clamp(this.needs.fatigue-dt*.035,0,1);
     for(const p of this.farm.plots)if(p.stage==="growing"&&p.water>0){const light=this.dayState().light,rate=({crop1:85,crop2:110,crop3:125})[p.id]||100;p.growth=clamp(p.growth+dt*(.20+.80*light)/rate*NEED_RATE,0,1);p.water=clamp(p.water-dt*(.45+.55*light)/115*NEED_RATE,0,1);if(p.growth>=1)p.stage="ready";}
   }
-  farmReply(){const f=this.farm;return "Granja: "+f.plots.map(p=>p.crop+" "+(p.stage==="empty"?"sin sembrar":p.stage==="ready"?"listas para cosechar":Math.round(p.growth*100)+"% de crecimiento")).join(", ")+". Almacén: "+f.seeds+" semillas, "+f.produce+" verduras y "+f.meals+" comidas. Hemos cosechado "+f.harvests+" veces.";}
+  farmReply(){const f=this.farm;return "Granja: "+f.plots.map(p=>p.crop+" "+(p.stage==="empty"?"sin sembrar":p.stage==="ready"?"listas para cosechar":Math.round(p.growth*100)+"% de crecimiento")).join(", ")+". Almacén: "+f.seeds+" semillas, "+f.produce+" verduras y "+f.meals+" comidas. Hemos cosechado "+f.harvests+" veces."+(f.lastCooked?" El último plato fue "+f.lastCooked+".":"");}
   socialActor(id){return id==="nia"?this:this.residents.find(p=>p.id===id);}
   socialPosition(id){return this.socialActor(id)?.position;}
   socialNeed(id){const a=this.socialActor(id);return id==="nia"?this.social:a.socialNeed;}
