@@ -4,14 +4,21 @@
   if(!host||!transcript||!window.NpcAvatarPolicy||typeof host.querySelector!=="function"||typeof MutationObserver!=="function")return;
   const policy=window.NpcAvatarPolicy, W=window.NpcIntWorld;
   if(!W)return;
-  const world=new W.World();
-  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,forward=0;
+  const world=new W.World(), LIFE_KEY="npc-int.life.v1";
+  let lifeStorage="local", lastSave=0, modelFacing=0;
+  try{const raw=localStorage.getItem(LIFE_KEY);if(raw){const saved=JSON.parse(raw);if(world.restore(saved)&&Number.isFinite(saved.modelFacing))modelFacing=W.angleDelta(saved.modelFacing,0);}}catch{lifeStorage="no disponible";}
+  function saveLife(){try{localStorage.setItem(LIFE_KEY,JSON.stringify({...world.save(),modelFacing}));lifeStorage="local";return true;}catch{lifeStorage="no disponible";return false;}}
+  window.addEventListener("pagehide",saveLife);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)saveLife();});
+  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true;
   const DEFAULT_FBX="NPC.fbx";
   const FBX_CANDIDATES=[DEFAULT_FBX,"npc.fbx"];
   host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / CUERPO 3D</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar NIA</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
   const $=s=>host.querySelector(s);
   const stage=$(".npc-avatar-stage"), bubble=$(".npc-avatar-bubble"), placeholder=$(".npc-avatar-placeholder"), status=$(".npc-avatar-status"), info=$(".npc-avatar-info"), list=$("select"), file=$('input[type="file"]'), time=$("[data-time]"), duration=$("[data-duration]"), autoButton=$("[data-auto]"), playButton=$("[data-play]"), loop=$("[data-loop]");
   let THREE, FBXLoader, OrbitControls, renderer, scene, camera, controls, mixer, body, model, head, clips=[], current=null, generation=0, automatic=true, paused=false, timer=0, latest="", speechUntil=0, waitingUntil=0, autoState="idle", rigHeight=1.8, resizeObserver;
+  const fading=new Map();
+  let currentGait=null;
   const api={get clips(){return clips.slice()},get current(){return current?.getClip().name||null},get automatic(){return automatic},preview:name=>preview(clips.find(c=>c.name===name)),setAuto,load:file=>load(file,true)};
   window.NpcIntAvatar=api;
   window.NpcIntEmbodiedWorld={snapshot:()=>world.snapshot(),history:()=>world.history.slice(),request:kind=>requestAction({kind}),describe:()=>world.describe(),decision:()=>world.lastDecision,encounter:()=>world.lastEncounter};
@@ -60,7 +67,10 @@
         requestAnimationFrame(frame);
         const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
         if(body&&automatic&&!paused)advanceWorld(dt,now);
-        if(mixer&&!paused)mixer.update(dt);
+        if(mixer&&!paused){
+          mixer.update(dt);
+          for(const [action,end] of fading)if(mixer.time>=end){if(action!==current)action.stop();fading.delete(action);}
+        }
         if(automatic&&!world.task&&autoState!=="idle"&&((autoState==="listening"&&now>=waitingUntil)||(autoState!=="listening"&&now>=speechUntil)))state("idle");
         if(now>=speechUntil){bubble.hidden=true;bx=by=null;}
         else if(!bubble.hidden&&now>=pageAt&&pageIndex<pages.length-1){pageIndex++;showPage(now);}
@@ -97,13 +107,8 @@
     for(const n of names){const c=clips.find(c=>policy.normalize(c.name)===policy.normalize(n));if(c)return c;}
     return null;
   }
-  function inPlace(clip){
-    if(!clip)return null;
-    if(clip.userData?.npcInPlace)return clip.userData.npcInPlace;
-    const c=clip.clone();c.name=clip.name+" [mundo]";
-    for(const track of c.tracks){if(/hips\.position$/i.test(track.name)){const v=track.values;for(let i=3;i<v.length;i+=3){v[i]=v[0];v[i+2]=v[2];}}}
-    clip.userData={...(clip.userData||{}),npcInPlace:c};return c;
-  }
+  // The supplied FBX contains authored in-place clips; do not strip hip tracks.
+  function inPlace(clip){return clip;}
   function requestAction(intent){
     if(!body||!mixer||!automatic)return {ok:false,reply:"Mi cuerpo aún no está disponible o está en modo de previsualización. Activa Auto para que pueda moverme."};
     const kind=intent.kind, clip=kind==="walk"||kind==="run"?locomotionClip(kind):kind==="rest"?policy.choose(clips,"idle"):policy.chooseExact(clips,kind);
@@ -120,16 +125,26 @@
     const snap=world.step(dt,{busy,autonomous:worldOn,drives,available});
     if(world.task?.kind==="jump"&&world.task.elapsed===0){const clip=policy.chooseExact(clips,"jump");if(clip)world.task.duration=Math.max(.1,clip.duration);}
     const deltaX=snap.position.x-before.x,deltaZ=snap.position.z-before.z;
+    const actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;
     body.position.x=snap.position.x;body.position.z=snap.position.z;
-    if(Math.hypot(deltaX,deltaZ)>1e-6){
-      const yaw=Math.atan2(deltaX,deltaZ),d=Math.atan2(Math.sin(yaw-body.rotation.y),Math.cos(yaw-body.rotation.y));body.rotation.y+=d*(1-Math.exp(-dt*8));
-    }
+    body.rotation.y=snap.yaw+modelFacing;
     if(follow&&(deltaX||deltaZ)){controls.target.x+=deltaX;controls.target.z+=deltaZ;camera.position.x+=deltaX;camera.position.z+=deltaZ;}
     const task=world.task,kind=task?.kind||"";
-    if(kind!==worldKind){worldKind=kind;
-      if(kind){const c=kind==="walk"||kind==="run"?inPlace(locomotionClip(kind)):kind==="rest"||kind==="observe"?policy.choose(clips,"idle"):policy.chooseExact(clips,kind);if(c){autoState="world";play(c,kind!=="jump");}}
-      else state(now<speechUntil?"talking":now<waitingUntil?"listening":"idle");
+    const gait=kind==="walk"||kind==="run"?kind:null;
+    // Keep a standing pose while pivoting, then blend into the gait.
+    const visual=gait&&actualSpeed<.09?"pivot":kind;
+    if(visual!==worldKind){worldKind=visual;
+      if(visual){
+        const c=visual==="walk"||visual==="run"?inPlace(locomotionClip(visual)):["pivot","rest","observe"].includes(visual)?policy.choose(clips,"idle"):policy.chooseExact(clips,visual);
+        if(c){autoState="world";play(c,visual!=="jump",visual==="walk"||visual==="run"?visual:null);}
+      }else state(now<speechUntil?"talking":now<waitingUntil?"listening":"idle");
     }
+    if(current&&currentGait){
+      const rate=Math.max(.25,Math.min(1.25,actualSpeed/world.gait[currentGait]));
+      current.setEffectiveTimeScale(W.smooth(current.getEffectiveTimeScale(),rate,dt,12));
+    }
+    if(now-lastSave>=3000){lastSave=now;saveLife();}
+
     for(const e of world.drain()){if(e.type==="complete"){try{brain.remember("world",e.description,.44);}catch{} }else if(e.type==="goal-result"){try{brain.remember("world-goal",e.label+" — "+e.status+" ("+e.completedSteps+"/"+e.totalSteps+")",.55);}catch{}} }
     $("[data-goal]").textContent=snap.goal+(snap.plan?" · "+Math.min(snap.plan.cursor+1,snap.plan.steps.length)+"/"+snap.plan.steps.length:"");
     $("[data-world-status]").textContent=(task?W.labels[task.kind]:busy?"En conversación":"En reposo")+" · "+Math.floor(snap.age)+" s de vida";
@@ -157,7 +172,7 @@
   function clearModel(){
     if(mixer&&model){mixer.stopAllAction();mixer.uncacheRoot(model)}
     if(body){scene.remove(body);dispose(body)}
-    mixer=body=model=head=current=null;clips=[];time.value="0";duration.textContent="0.00 s";fillList();
+    fading.clear();currentGait=null;mixer=body=model=head=current=null;clips=[];time.value="0";duration.textContent="0.00 s";fillList();
     placeholder.hidden=false;bubble.hidden=true;info.textContent="Sin modelo";
   }
   async function load(source,remember){
@@ -194,7 +209,7 @@
         if(performance.now()<speechUntil&&autoState!=="idle")state("talking");
         else state("idle");
       });
-      placeholder.hidden=true;body.position.set(world.position.x,0,world.position.z);worldKind="";fillList();frameBody();setAuto(true);
+      placeholder.hidden=true;body.position.set(world.position.x,0,world.position.z);body.rotation.y=world.yaw+modelFacing;worldKind="";fillList();frameBody();setAuto(true);
       if(latest&&performance.now()<speechUntil){showPage(performance.now());bubble.hidden=false;state("talking")}
       setStatus(clips.length+" acciones · "+(head?"Head detectado":"anclaje por altura")+" · "+(source.name||"FBX"));
       if(missing)setStatus("Modelo cargado; faltan texturas externas.");
@@ -220,14 +235,20 @@
     info.textContent=clips.length+" acciones · "+list.options.length+" visibles";
     $("[data-preview]").disabled=!list.options.length;
   }
-  function play(clip,repeat){
+  function play(clip,repeat,gait=null){
     if(!clip||!mixer)return;
     const next=mixer.clipAction(clip);
-    if(current&&current!==next)current.fadeOut(.25);
-    next.reset();next.enabled=true;next.setEffectiveWeight(1);next.setEffectiveTimeScale(1);
+    if(current===next&&repeat&&automatic&&next.isRunning()&&currentGait===gait)return;
+    const previous=current, phase=previous&&currentGait&&gait?previous.time/previous.getClip().duration:0;
+    const blend=currentGait&&gait ? .35 : .28;
+    fading.delete(next);
+    next.reset();next.enabled=true;next.setEffectiveWeight(1);next.setEffectiveTimeScale(gait ? .35 : 1);
     next.setLoop(repeat?THREE.LoopRepeat:THREE.LoopOnce,repeat?Infinity:1);
-    next.clampWhenFinished=!repeat;next.fadeIn(.22).play();
-    current=next;time.max=String(clip.duration);paused=false;playButton.textContent="Pausa";
+    next.clampWhenFinished=!repeat;
+    if(phase&&gait)next.time=(phase%1)*clip.duration;
+    if(previous&&previous!==next){previous.crossFadeTo(next,blend,false);fading.set(previous,mixer.time+blend+.02);}
+    next.play();
+    currentGait=gait;current=next;time.max=String(clip.duration);paused=false;playButton.textContent="Pausa";
     info.textContent=(automatic?"Auto · ":"Preview · ")+clip.name+" · "+clip.tracks.length+" tracks";
   }
   function state(s){
@@ -293,21 +314,29 @@
   loop.addEventListener("change",()=>{if(current&&!automatic){current.setLoop(loop.checked?THREE.LoopRepeat:THREE.LoopOnce,loop.checked?Infinity:1);current.clampWhenFinished=!loop.checked}});
   $("[data-frame]").addEventListener("click",frameBody);
   time.addEventListener("input",()=>{if(current&&mixer){setAuto(false);paused=true;playButton.textContent="Reanudar";current.time=Number(time.value);mixer.update(0)}});
-  $("[data-life]").addEventListener("click",()=>{worldOn=!worldOn;$("[data-life]").setAttribute("aria-pressed",String(worldOn));if(!worldOn){if(world.activeGoal)world.finishGoal("interrupted","Autonomía desactivada");if(world.task?.source==="auto"){world.task=null;worldKind="";state("idle");}}});
+  $("[data-life]").addEventListener("click",()=>{worldOn=!worldOn;$("[data-life]").setAttribute("aria-pressed",String(worldOn));if(!worldOn){if(world.activeGoal)world.finishGoal("interrupted","Autonomía desactivada");if(world.task?.source==="auto"){world.task=null;world.speed=0;worldKind="";state("idle");}saveLife();}});
   $("[data-follow]").addEventListener("click",()=>{follow=!follow;$("[data-follow]").setAttribute("aria-pressed",String(follow));if(follow)frameBody();});
   // Physical requests and grounded world questions bypass neural paraphrasing.
   // The same action executor serves symbolic and Qwen modes.
   if(typeof send==="function"){
     const originalCommand=command;
     command=function(raw){
-      if(/^\/life(?:\s|$)/i.test(String(raw).trim())){
+      const cmd=String(raw).trim();
+      if(/^\/gait(?:\s|$)/i.test(cmd)){
+        const [,kind,value]=cmd.split(/\s+/);
+        if(kind==="facing"&&value!==undefined&&Number.isFinite(Number(value))){modelFacing=W.angleDelta(Number(value)*Math.PI/180,0);if(body)body.rotation.y=world.yaw+modelFacing;saveLife();}
+        else if(kind&&value!==undefined&&!world.setGait(kind,Number(value))){print("system","GAIT>","Uso: /gait walk 0.82 · /gait run 1.65 · /gait facing 180. Velocidad entre 0.25 y 4 m/s.");return;}
+        else if(kind&&value!==undefined)saveLife();
+        print("system","GAIT>","Walk "+world.gait.walk+" m/s · Run "+world.gait.run+" m/s · Frente "+Math.round(modelFacing*180/Math.PI)+"°");return;
+      }
+      if(/^\/life(?:\s|$)/i.test(cmd)){
         const s=world.snapshot(), p=s.plan;
         const steps=p?p.steps.map((x,j)=>(j<p.cursor?"✓":j===p.cursor?"→":"·")+" "+W.labels[x.kind]+(x.target?" → "+x.target:"")).join(" | "):"Sin plan activo";
         const recent=s.goalHistory.slice(-4).map(g=>g.label+" ["+g.status+"]").join(" | ")||"Sin resultados";
-        print("system","LIFE>","Meta: "+s.goal+" · Motivo: "+(p?.reason||"Sin meta activa")+" · Plan: "+steps+" · Experiencias recientes: "+recent);
+        print("system","LIFE>","Meta: "+s.goal+" · Motivo: "+(p?.reason||"Sin meta activa")+" · Plan: "+steps+" · Experiencias recientes: "+recent+" · Memoria: "+lifeStorage);
         return;
       }
-      const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();worldKind="";speechUntil=0;waitingUntil=0;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=0;frameBody();state("idle");}}return result;};
+      const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();saveLife();worldKind="";speechUntil=0;waitingUntil=0;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=modelFacing;frameBody();state("idle");}}return result;};
     const originalSend=send;
     send=function(text){
       if(String(text).trim().startsWith("/")||!String(text).trim())return originalSend(text);
