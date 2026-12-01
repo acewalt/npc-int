@@ -10,7 +10,7 @@
   function saveLife(){try{localStorage.setItem(LIFE_KEY,JSON.stringify({...world.save(),modelFacing}));lifeStorage="local";return true;}catch{lifeStorage="no disponible";return false;}}
   window.addEventListener("pagehide",saveLife);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)saveLife();});
-  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null,dayLight=null,nightSky=null,planningJob=null,lastPlanning=0;
+  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null,dayLight=null,nightSky=null,planningJob=null,lastPlanning=0,rigIK=null,heldCup=null;
   const residentMeshes=new Map(),stationMeshes=new Map(),labels3D=[];
   const DEFAULT_FBX="NPC.fbx";
   const FBX_CANDIDATES=[DEFAULT_FBX,"npc.fbx"];
@@ -120,7 +120,7 @@
         const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
         if(body&&automatic&&!paused)advanceWorld(dt,now);
         if(mixer&&!paused){
-          mixer.update(dt);
+          rigIK?.restore();mixer.update(dt);
           for(const [action,end] of fading)if(mixer.time>=end){if(action!==current)action.stop();fading.delete(action);}
         }
         if(automatic&&!world.task&&now>=attentionUntil&&autoState!=="idle"&&((autoState==="listening"&&now>=waitingUntil)||(autoState!=="listening"&&now>=speechUntil)))state("idle");
@@ -167,6 +167,7 @@
       const legs=[];for(const dx of [-.11,.11]){const leg=new THREE.Group();leg.position.set(dx,.65,0);const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.42,4,8),mat);limb.position.y=-.27;leg.add(limb);group.add(leg);legs.push(leg);}
       const canvas=document.createElement("canvas");canvas.width=256;canvas.height=64;const ctx=canvas.getContext("2d");ctx.fillStyle="#182b39";ctx.fillRect(0,0,256,64);ctx.font="bold 30px system-ui";ctx.fillStyle="#edf4fa";ctx.textAlign="center";ctx.fillText(person.name,128,43);const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),depthWrite:false}));tag.position.y=1.95;tag.scale.set(.8,.2,1);group.add(tag);scene.add(group);residentMeshes.set(person.id,{group,legs});
     }
+    heldCup=new THREE.Mesh(new THREE.CylinderGeometry(.065,.047,.12,12),new THREE.MeshStandardMaterial({color:0x77c7e8}));heldCup.visible=false;scene.add(heldCup);
     // A roofless, furnished personal room. Interaction points remain on the free aisle.
     box(7.25,.018,0,2.35,.06,3.95,0x9a806c);
     box(6.98,.058,0,1.0,.028,2.1,0x506e78);
@@ -188,6 +189,10 @@
     for(const person of world.residents){const m=residentMeshes.get(person.id);if(!m)continue;const dx=person.position.x-m.group.position.x,dz=person.position.z-m.group.position.z;if(Math.hypot(dx,dz)>.001)m.group.rotation.y=Math.atan2(dx,dz);m.group.position.set(person.position.x,0,person.position.z);const swing=person.path.length?Math.sin(world.age*8)*.45:0;m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;}
     for(const [id,mesh] of stationMeshes){const fault=world.incidents.some(i=>i.object===id&&i.status==="open");mesh.material.color.setHex(fault?0xf7a05b:0x72d6b0);mesh.material.emissive.setHex(fault?0xf7a05b:0x72d6b0);}
     for(const {sprite,p} of labels3D)sprite.visible=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>3||camera.position.y>5;
+    if(!heldCup)return;heldCup.visible=false;
+    if(!automatic||paused||!rigIK||!body)return;
+    if(world.task?.object?.id==="water"){const target=new THREE.Vector3(0,1.12,.36);target.applyAxisAngle(new THREE.Vector3(0,1,0),body.rotation.y-modelFacing);target.add(body.position);const hand=rigIK.reach(target,.6);if(hand){heldCup.position.copy(hand);heldCup.position.y+=.04;heldCup.visible=true;}}
+    if(world.speed<.03&&!["jump","dance"].includes(world.task?.kind))rigIK.ground();
   }
   function scheduleDeliberation(now,available){
     const q=window.NpcIntQwenBrowser,neural=window.NpcIntNeuralWeb?.state;
@@ -278,7 +283,7 @@
   function clearModel(){
     if(mixer&&model){mixer.stopAllAction();mixer.uncacheRoot(model)}
     if(body){scene.remove(body);dispose(body)}
-    fading.clear();currentGait=null;mixer=body=model=head=current=null;clips=[];time.value="0";duration.textContent="0.00 s";fillList();
+    rigIK=null;fading.clear();currentGait=null;mixer=body=model=head=current=null;clips=[];time.value="0";duration.textContent="0.00 s";fillList();
     placeholder.hidden=false;bubble.hidden=true;info.textContent="Sin modelo";
   }
   async function load(source,remember){
@@ -309,7 +314,7 @@
       model.traverse(n=>{if(n.isBone&&/(?:^|[:_]|[0-9])head$/i.test(n.name))head=n});
       if(!head)model.traverse(n=>{if(n.isBone&&/head$/i.test(n.name))head=n});
       clips=(model.animations||[]).filter(c=>c.tracks.length>0&&c.duration>0);
-      mixer=new THREE.AnimationMixer(model);
+      mixer=new THREE.AnimationMixer(model);rigIK=window.NpcIntRigIK?.create(THREE,model)||null;
       mixer.addEventListener("finished",e=>{
         if(e.action!==current||!automatic||world.task)return;
         if(performance.now()<speechUntil&&autoState!=="idle")state("talking");
@@ -317,7 +322,7 @@
       });
       placeholder.hidden=true;body.position.set(world.position.x,0,world.position.z);body.rotation.y=world.yaw+modelFacing;worldKind="";fillList();frameBody();setAuto(true);
       if(latest&&performance.now()<speechUntil){showPage(performance.now());bubble.hidden=false;state("talking")}
-      setStatus(clips.length+" acciones · "+(head?"Head detectado":"anclaje por altura")+" · "+(source.name||"FBX"));
+      setStatus(clips.length+" acciones · "+(head?"Head detectado":"anclaje por altura")+" · IK "+(rigIK?.capabilities.hand?"mano":"sin mano")+"/"+(rigIK?.capabilities.feet||0)+" pies · "+(source.name||"FBX"));
       if(missing)setStatus("Modelo cargado; faltan texturas externas.");
       if(remember){
         try{await storage("put",source);if(token===generation&&!missing)setStatus(clips.length+" acciones · FBX guardado localmente")}
