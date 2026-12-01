@@ -1,6 +1,6 @@
 # NIA-01 · cuerpo 3D
 
-La terminal web principal carga automáticamente `unity_Sitting Clap_all_actions.fbx`
+La terminal web principal carga automáticamente `NPC.fbx`
 desde la raíz del repositorio, mediante una URL relativa compatible con GitHub Pages.
 El archivo debe estar publicado en main. **Cambiar modelo** es opcional y
 **Restaurar NIA** vuelve al cuerpo predeterminado. Si falta el archivo remoto,
@@ -27,9 +27,7 @@ disparan automáticamente por un mensaje. Arrastra para orbitar, usa la rueda
 para acercar y pulsa Encuadrar para restaurar la vista.
 
 El propietario solicitó publicar el FBX original en el repo público.
-La carga automática está preparada; el binario aún debe transferirse a GitHub
-mediante Git, conservando el nombre exacto. El conector de edición textual
-no puede transferir el adjunto binario directamente. Si el modelo tiene texturas
+El binario NPC.fbx está publicado en la raíz de main; se carga automáticamente. Si el modelo tiene texturas
 externas, estas pueden faltar. La lógica de selección se prueba con
 node tests/npc-avatar-policy-smoke.js; la validación visual del FBX se hace
 en un navegador con WebGL y el archivo original.
