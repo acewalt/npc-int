@@ -11,9 +11,9 @@ for(const neuralEnabled of [false,true]){
  for(let i=0;i<25;i++)w.step(.1,{...context,busy:true});
  assert.ok(w.history.some(e=>e.kind==="jump"&&e.source==="user"));
  w.start("walk","auto");w.step(.1,{busy:true});assert.equal(w.task.kind,"walk");
- const before=w.position.x;w.start("run","user","observatorio");
+ const before=w.visits.observatorio||0;w.start("run","user","observatorio");
  for(let i=0;i<60;i++)w.step(.1,{busy:true});
- assert.equal(w.visits.observatorio,1);
+ assert.equal(w.visits.observatorio,before+1);
  assert.ok(w.energy>=0&&w.energy<=1);
 }
 for(const s of ["salta","puedes saltar?","salta para ver","quiero que saltes"])assert.equal(W.intent(s).kind,"jump");
@@ -44,3 +44,21 @@ for(const neuralEnabled of [false,true]){
  assert.ok(w.history.length<=80);
 }
 console.log("Embodied world: autonomy, bounded navigation, physical requests, dialogue paging; both routing flags OK (not real Qwen inference)");
+
+for(const neuralEnabled of [false,true]){
+ const w=new W.World(()=>.2), context={autonomous:true,busy:true,neuralEnabled,available:["walk","rest","observe","dance","jump","run"]};
+ for(let i=0;i<9000;i++){w.step(.1,context);w.drain();}
+ assert.ok(w.goalLog.some(g=>g.status==="completed"&&g.totalSteps>1));
+ assert.ok(Object.values(w.siteMemory).some(m=>m.observations>0));
+ assert.ok(w.goalLog.some(g=>g.key.startsWith("compare:")));
+ assert.ok(w.actionMemory.walk.count>0);
+ assert.ok(w.goalLog.length<=60);
+ assert.ok(w.energy>=0&&w.energy<=1);
+ w.reset();assert.equal(w.goalLog.length,0);assert.equal(Object.keys(w.siteMemory).length,0);
+ w.energy=.12;for(let i=0;i<25;i++)w.step(.1,context);assert.equal(w.task.kind,"rest");
+ w.reset();for(let i=0;i<50;i++)w.step(.1,context);
+ assert.ok(w.activeGoal);w.start("jump","user");assert.equal(w.activeGoal,null);assert.equal(w.goalLog.at(-1).status,"interrupted");
+ w.reset();for(let i=0;i<1000;i++)w.step(.1,{autonomous:true,available:["rest","observe"]});
+ assert.ok(w.history.every(e=>["rest","observe"].includes(e.kind)));
+}
+console.log("Autotelic goal generation, multi-step execution, experience learning and interruption OK");
