@@ -62,3 +62,15 @@ for(const neuralEnabled of [false,true]){
  assert.ok(w.history.every(e=>["rest","observe"].includes(e.kind)));
 }
 console.log("Autotelic goal generation, multi-step execution, experience learning and interruption OK");
+
+for(const neuralEnabled of [false,true]){
+ const w=new W.World(()=>.2);
+ for(let i=0;i<9000;i++){w.step(.1,{autonomous:true,busy:true,neuralEnabled,available:["walk","run","observe","rest","dance","jump"]});w.drain();}
+ const goals=w.snapshot().goalHistory.filter(g=>g.status==="completed");
+ const families=new Set(goals.map(g=>g.key.split(":")[0]));
+ assert.ok(families.size>=3);
+ const compares=goals.filter(g=>g.key.startsWith("compare:"));
+ assert.ok(compares.length>0&&compares.length<goals.length*.8);
+ assert.ok(compares.every(g=>g.evidence?.length===2&&g.evidence.every(e=>e.observations>0)));
+}
+console.log("Goal diversity and recorded comparison evidence OK");
