@@ -20,3 +20,6 @@ The full transcript remains visible in a separate messaging-style column. The li
 Tests: node tests/npc-world-smoke.js checks the deterministic simulation and request parsing
 with neural-enabled/disabled context flags; these are not actual Qwen inference tests.
 Browser/WebGL, actual Qwen quality and gait/foot contact require visual/runtime verification.
+
+## Resident agency (web)
+The world chooses from supported actions using energy, curiosity, novelty, preferences updated from outcomes, repetition penalties and cognitive drives. Current commitments compete with social or physical requests; messages can be ignored rather than canceling work. The HUD reports the decision without generating a fake conversational reply. Qwen remains a language layer, not the owner of physical behavior. The world continues while the chat is busy. Only completed experiences adjust preferences. Preferences are session-local; `/reset` starts a new life. This is bounded utility AI, not consciousness, self-authored arbitrary goals or persistent background life. The web test suite includes both neural-routing flags but does not run actual Qwen inference.
