@@ -68,7 +68,7 @@
     q("[data-incidents]").textContent=s.incidents.slice(-8).reverse().map(i=>W.objects.find(o=>o.id===i.object)?.name+" · "+(i.status==="open"?"avería pendiente":"reparado")).join("\n")||"Sin incidencias.";
   }
   updatePanel(world.snapshot());
-  let THREE, FBXLoader, OrbitControls, renderer, scene, camera, controls, mixer, body, model, head, clips=[], current=null, generation=0, automatic=true, paused=false, timer=0, latest="", speechUntil=0, waitingUntil=0, autoState="idle", rigHeight=1.8, resizeObserver;
+  let THREE, FBXLoader, OrbitControls, SkeletonUtils, renderer, scene, camera, controls, mixer, body, model, head, clips=[], current=null, generation=0, automatic=true, paused=false, timer=0, latest="", speechUntil=0, waitingUntil=0, autoState="idle", rigHeight=1.8, resizeObserver;
   const fading=new Map();
   let currentGait=null;
   const api={get clips(){return clips.slice()},get current(){return current?.getClip().name||null},get automatic(){return automatic},preview:name=>preview(clips.find(c=>c.name===name)),setAuto,load:file=>load(file,true)};
@@ -97,8 +97,8 @@
   function init(){
     if(initPromise)return initPromise;
     initPromise=(async()=>{
-      const [t,f,o]=await Promise.all([import("three"),import("three/addons/loaders/FBXLoader.js"),import("three/addons/controls/OrbitControls.js")]);
-      THREE=t;FBXLoader=f.FBXLoader;OrbitControls=o.OrbitControls;
+      const [t,f,o,k]=await Promise.all([import("three"),import("three/addons/loaders/FBXLoader.js"),import("three/addons/controls/OrbitControls.js"),import("three/addons/utils/SkeletonUtils.js")]);
+      THREE=t;FBXLoader=f.FBXLoader;OrbitControls=o.OrbitControls;SkeletonUtils=k;
       renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
       renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia("(max-width: 760px)").matches?1.25:1.75));
       renderer.setClearColor(0x101918);
@@ -127,7 +127,7 @@
         if(now>=speechUntil&&!replyPending){bubble.hidden=true;bx=by=null;}
         else if(!replyPending&&!bubble.hidden&&now>=pageAt&&pageIndex<pages.length-1){pageIndex++;showPage(now);}
         if(current){time.value=String(current.time);duration.textContent=current.time.toFixed(2)+" / "+current.getClip().duration.toFixed(2)+" s"}
-        controls.update();scene.updateMatrixWorld(true);updateEmbodiment();camera.updateMatrixWorld(true);anchor(dt);renderer.render(scene,camera);
+        controls.update();scene.updateMatrixWorld(true);updateEmbodiment(dt);camera.updateMatrixWorld(true);anchor(dt);renderer.render(scene,camera);
       }
       requestAnimationFrame(frame);
     })().catch(e=>{initPromise=null;throw e});
@@ -161,11 +161,11 @@
       const indicator=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),new THREE.MeshStandardMaterial({color:0x72d6b0,emissive:0x72d6b0,emissiveIntensity:.5}));indicator.position.set(x,1.18,z);scene.add(indicator);stationMeshes.set(o.id,indicator);
     }
     for(const person of world.residents){
-      const group=new THREE.Group(),col=person.id==="luma"?0xc48ebc:0xc6a36d,mat=new THREE.MeshStandardMaterial({color:col});
-      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.55,4,12),mat);torso.position.y=.9;group.add(torso);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),mat);head.position.y=1.48;group.add(head);
-      const legs=[];for(const dx of [-.11,.11]){const leg=new THREE.Group();leg.position.set(dx,.65,0);const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.42,4,8),mat);limb.position.y=-.27;leg.add(limb);group.add(leg);legs.push(leg);}
-      const canvas=document.createElement("canvas");canvas.width=256;canvas.height=64;const ctx=canvas.getContext("2d");ctx.fillStyle="#182b39";ctx.fillRect(0,0,256,64);ctx.font="bold 30px system-ui";ctx.fillStyle="#edf4fa";ctx.textAlign="center";ctx.fillText(person.name,128,43);const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),depthWrite:false}));tag.position.y=1.95;tag.scale.set(.8,.2,1);group.add(tag);scene.add(group);residentMeshes.set(person.id,{group,legs});
+      const group=new THREE.Group(),fallback=new THREE.Group(),col=person.id==="luma"?0xb68bdc:0x59a9ae,mat=new THREE.MeshStandardMaterial({color:col});group.add(fallback);group.position.set(person.position.x,0,person.position.z);
+      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.55,4,12),mat);torso.position.y=.9;fallback.add(torso);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),mat);head.position.y=1.48;fallback.add(head);
+      const legs=[];for(const dx of [-.11,.11]){const leg=new THREE.Group();leg.position.set(dx,.65,0);const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.42,4,8),mat);limb.position.y=-.27;leg.add(limb);fallback.add(leg);legs.push(leg);}
+      const canvas=document.createElement("canvas");canvas.width=256;canvas.height=64;const ctx=canvas.getContext("2d");ctx.fillStyle="#182b39";ctx.fillRect(0,0,256,64);ctx.font="bold 30px system-ui";ctx.fillStyle="#edf4fa";ctx.textAlign="center";ctx.fillText(person.name,128,43);const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),depthWrite:false}));tag.position.y=1.95;tag.scale.set(.8,.2,1);group.add(tag);scene.add(group);residentMeshes.set(person.id,{group,fallback,legs,color:col,avatar:null});
     }
     heldCup=new THREE.Mesh(new THREE.CylinderGeometry(.065,.047,.12,12),new THREE.MeshStandardMaterial({color:0x77c7e8}));heldCup.visible=false;scene.add(heldCup);
     // A roofless, furnished personal room. Interaction points remain on the free aisle.
@@ -185,8 +185,31 @@
     roomPlant=new THREE.Group();roomPlant.position.set(-6.8,.25,5.4);scene.add(roomPlant);const pot=new THREE.Mesh(new THREE.CylinderGeometry(.18,.12,.28,12),new THREE.MeshStandardMaterial({color:0x9a6f50}));roomPlant.add(pot);const leaf=new THREE.Mesh(new THREE.ConeGeometry(.33,.8,12),new THREE.MeshStandardMaterial({color:0x639b62}));leaf.position.y=.48;roomPlant.add(leaf);
     for(const x of [-8.65,8.65])for(const z of [-7.5,-3,3,7.5]){box(x,.45,z,.22,.9,.22,0x79634e);const crown=new THREE.Mesh(new THREE.ConeGeometry(.32,.85,8),new THREE.MeshStandardMaterial({color:0x739477}));crown.position.set(x,1.1,z);scene.add(crown);}
   }
-  function updateEmbodiment(){
-    for(const person of world.residents){const m=residentMeshes.get(person.id);if(!m)continue;const dx=person.position.x-m.group.position.x,dz=person.position.z-m.group.position.z;if(Math.hypot(dx,dz)>.001)m.group.rotation.y=Math.atan2(dx,dz);m.group.position.set(person.position.x,0,person.position.z);const swing=person.path.length?Math.sin(world.age*8)*.45:0;m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;}
+  function clearResidentAvatars(){
+    for(const m of residentMeshes.values()){
+      if(m.avatar){window.NpcIntResidentRig.dispose(m.avatar);m.group.remove(m.avatar.root);m.avatar=null;}
+      m.fallback.visible=true;
+    }
+  }
+  function loadResidentAvatars(size,center,minY){
+    if(!window.NpcIntResidentRig||!SkeletonUtils)return;
+    for(const m of residentMeshes.values()){
+      try{
+        m.avatar=window.NpcIntResidentRig.create(THREE,SkeletonUtils.clone,model,clips,{scale:1.8/size.y,offset:{x:-center.x,y:-minY,z:-center.z},color:m.color,idle:policy.choose(clips,"idle"),walk:locomotionClip("walk"),run:locomotionClip("run")});
+        m.group.add(m.avatar.root);m.fallback.visible=false;
+      }catch(e){console.warn("Resident FBX",e);m.fallback.visible=true;}
+    }
+  }
+  function updateEmbodiment(dt){
+    for(const person of world.residents){
+      const m=residentMeshes.get(person.id);if(!m)continue;
+      const dx=person.position.x-m.group.position.x,dz=person.position.z-m.group.position.z,distance=Math.hypot(dx,dz),speed=dt>0?distance/dt:0;
+      if(distance>.0001&&distance<.3){const heading=Math.atan2(dx,dz);m.group.rotation.y+=W.angleDelta(heading,m.group.rotation.y)*(1-Math.exp(-dt*10));}
+      m.group.position.set(person.position.x,0,person.position.z);
+      const moving=distance>.0001&&distance<.3&&person.path.length>0;
+      if(m.avatar){m.avatar.root.rotation.y=modelFacing;window.NpcIntResidentRig.update(m.avatar,dt,moving?speed:0,world.gait);}
+      else{const swing=moving?Math.sin(world.age*8)*.45:0;m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;}
+    }
     for(const [id,mesh] of stationMeshes){const fault=world.incidents.some(i=>i.object===id&&i.status==="open");mesh.material.color.setHex(fault?0xf7a05b:0x72d6b0);mesh.material.emissive.setHex(fault?0xf7a05b:0x72d6b0);}
     for(const {sprite,p} of labels3D)sprite.visible=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>3||camera.position.y>5;
     if(!heldCup)return;heldCup.visible=false;
@@ -281,6 +304,7 @@
     textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());
   }
   function clearModel(){
+    clearResidentAvatars();
     if(mixer&&model){mixer.stopAllAction();mixer.uncacheRoot(model)}
     if(body){scene.remove(body);dispose(body)}
     rigIK=null;fading.clear();currentGait=null;mixer=body=model=head=current=null;clips=[];time.value="0";duration.textContent="0.00 s";fillList();
@@ -314,6 +338,7 @@
       model.traverse(n=>{if(n.isBone&&/(?:^|[:_]|[0-9])head$/i.test(n.name))head=n});
       if(!head)model.traverse(n=>{if(n.isBone&&/head$/i.test(n.name))head=n});
       clips=(model.animations||[]).filter(c=>c.tracks.length>0&&c.duration>0);
+      loadResidentAvatars(size,center,box.min.y);
       mixer=new THREE.AnimationMixer(model);rigIK=window.NpcIntRigIK?.create(THREE,model)||null;
       mixer.addEventListener("finished",e=>{
         if(e.action!==current||!automatic||world.task)return;
@@ -322,7 +347,7 @@
       });
       placeholder.hidden=true;body.position.set(world.position.x,0,world.position.z);body.rotation.y=world.yaw+modelFacing;worldKind="";fillList();frameBody();setAuto(true);
       if(latest&&performance.now()<speechUntil){showPage(performance.now());bubble.hidden=false;state("talking")}
-      setStatus(clips.length+" acciones · "+(head?"Head detectado":"anclaje por altura")+" · IK "+(rigIK?.capabilities.hand?"mano":"sin mano")+"/"+(rigIK?.capabilities.feet||0)+" pies · "+(source.name||"FBX"));
+      setStatus(clips.length+" acciones · "+[...residentMeshes.values()].filter(m=>m.avatar).length+" residentes FBX · "+(head?"Head detectado":"anclaje por altura")+" · IK "+(rigIK?.capabilities.hand?"mano":"sin mano")+"/"+(rigIK?.capabilities.feet||0)+" pies · "+(source.name||"FBX"));
       if(missing)setStatus("Modelo cargado; faltan texturas externas.");
       if(remember){
         try{await storage("put",source);if(token===generation&&!missing)setStatus(clips.length+" acciones · FBX guardado localmente")}
