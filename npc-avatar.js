@@ -10,17 +10,17 @@
   function saveLife(){try{localStorage.setItem(LIFE_KEY,JSON.stringify({...world.save(),modelFacing}));lifeStorage="local";return true;}catch{lifeStorage="no disponible";return false;}}
   window.addEventListener("pagehide",saveLife);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)saveLife();});
-  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null,dayLight=null,nightSky=null,planningJob=null,lastPlanning=0,rigIK=null,heldCup=null,ikEnabled=false;
+  let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,attentionUntil=0,replyPending=false,activeTurn=null,queued=0,turnChain=Promise.resolve(),roomLamp=null,roomPlant=null,roomAtlas=null,dayLight=null,nightSky=null,planningJob=null,lastPlanning=0,rigIK=null,heldCup=null,ikEnabled=true;
   const residentMeshes=new Map(),stationMeshes=new Map(),labels3D=[],farmMeshes=new Map(),communityMeshes=new Map();
   let habitatAssets=null,foodDisplay=null,assetInitError="",niaPose=null,niaSeatBlend=0;const roomLights=[],farmSoils=new Map();let ambientLight=null;let simRate=1;
   const DEFAULT_FBX="NPC.fbx";
   const FBX_CANDIDATES=[DEFAULT_FBX,"npc.fbx"];
   world.farmEnabled=true;world.communityEnabled=true;
-  host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / HÁBITAT</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar cuerpo</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><button data-map type="button">Vista general</button><label class="nia-speed-label">Tiempo <select data-speed aria-label="Velocidad del tiempo"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label><button data-room type="button">Cuarto</button><button data-farm type="button">Granja</button><button data-community type="button">Comunidad</button><button data-ik type="button" aria-pressed="false" title="IK experimental: activa solo para comprobar el rig">IK prueba</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-contact" role="status" data-contact>Disponible</div><canvas class="npc-minimap" width="180" height="180" aria-label="Mapa del hábitat"></canvas><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-social-bubble" hidden role="status"></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
+  host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / HÁBITAT</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar cuerpo</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><button data-map type="button">Vista general</button><label class="nia-speed-label">Tiempo <select data-speed aria-label="Velocidad del tiempo"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label><button data-room type="button">Cuarto</button><button data-farm type="button">Granja</button><button data-community type="button">Comunidad</button><button data-ik type="button" aria-pressed="true" title="Ajuste procedural experimental de manos y pies">IK activo</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-contact" role="status" data-contact>Disponible</div><canvas class="npc-minimap" width="180" height="180" aria-label="Mapa del hábitat"></canvas><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-social-bubble" hidden role="status"></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
   const $=s=>host.querySelector(s);
   const stage=$(".npc-avatar-stage"), bubble=$(".npc-avatar-bubble"), placeholder=$(".npc-avatar-placeholder"), status=$(".npc-avatar-status"), info=$(".npc-avatar-info"), list=$(".npc-animation-panel select"), file=$('input[type="file"]'), time=$("[data-time]"), duration=$("[data-duration]"), autoButton=$("[data-auto]"), playButton=$("[data-play]"), loop=$("[data-loop]");
   const panel=document.createElement("aside");panel.className="nia-inspector";
-  panel.innerHTML='<header><strong>Estado de NIA</strong><span data-life-age>0 s</span><span data-assets-summary role="status">GLB: preparando</span></header><div class="nia-tabs" role="tablist" aria-label="Estado interno"><button type="button" role="tab" aria-selected="true" data-tab="mind">Mente</button><button type="button" role="tab" aria-selected="false" data-tab="world">Mundo</button><button type="button" role="tab" aria-selected="false" data-tab="projects">Proyectos</button><button type="button" role="tab" aria-selected="false" data-tab="farm">Granja</button><button type="button" role="tab" aria-selected="false" data-tab="residents">Residentes</button><button type="button" role="tab" aria-selected="false" data-tab="journal">Diario</button></div><section data-panel="mind"><div class="nia-meters"></div><h4>Plan actual</h4><p data-reason></p><ol data-plan></ol><h4>Experiencia acumulada</h4><p data-inventory></p></section><section data-panel="world" hidden><h4>Estaciones del hábitat</h4><p data-assets-status>Biblioteca 3D pendiente</p><div data-objects></div><details class="nia-catalog"><summary>Catálogo de modelos</summary><input type="search" data-assets-search placeholder="Buscar: cama, asiento, alimentos…" aria-label="Buscar modelos"><div data-assets-results></div></details></section><section data-panel="projects" hidden><h4>Propósito personal</h4><p data-purpose></p><p data-reflection></p><div data-projects></div></section><section data-panel="farm" hidden><h4>Despensa comunitaria</h4><p data-food></p><div data-crops></div><h4>Producción acumulada</h4><p data-production></p></section><section data-panel="residents" hidden><h4>Habitantes del mundo</h4><div data-residents></div><h4>Relaciones</h4><div data-relations></div><h4>Proyectos colectivos</h4><div data-community-projects></div><h4>Conversaciones del mundo</h4><div data-social-dialogue></div><h4>Personalidad adaptativa</h4><div data-traits></div><h4>Acontecimientos</h4><div data-incidents></div></section><section data-panel="journal" hidden><h4>Descubrimientos</h4><div data-findings></div><h4>Experiencias recientes</h4><div data-journal></div><h4>Conversaciones recordadas</h4><div data-episodes></div></section>';
+  panel.innerHTML='<header><strong>Estado de NIA</strong><span data-life-age>0 s</span><span data-assets-summary role="status">GLB: preparando</span></header><div class="nia-tabs" role="tablist" aria-label="Estado interno"><button type="button" role="tab" aria-selected="true" data-tab="mind">Mente</button><button type="button" role="tab" aria-selected="false" data-tab="world">Mundo</button><button type="button" role="tab" aria-selected="false" data-tab="projects">Proyectos</button><button type="button" role="tab" aria-selected="false" data-tab="farm">Granja</button><button type="button" role="tab" aria-selected="false" data-tab="residents">Residentes</button><button type="button" role="tab" aria-selected="false" data-tab="journal">Diario</button></div><section data-panel="mind"><div class="nia-meters"></div><h4>Plan actual</h4><p data-reason></p><ol data-plan></ol><h4>Experiencia acumulada</h4><p data-inventory></p><p data-mind-life></p></section><section data-panel="world" hidden><h4>Estaciones del hábitat</h4><p data-assets-status>Biblioteca 3D pendiente</p><div data-objects></div><details class="nia-catalog"><summary>Catálogo de modelos</summary><input type="search" data-assets-search placeholder="Buscar: cama, asiento, alimentos…" aria-label="Buscar modelos"><div data-assets-results></div></details></section><section data-panel="projects" hidden><h4>Propósito personal</h4><p data-purpose></p><p data-reflection></p><div data-projects></div></section><section data-panel="farm" hidden><h4>Despensa comunitaria</h4><p data-food></p><div data-crops></div><h4>Producción acumulada</h4><p data-production></p><p data-food-detail></p></section><section data-panel="residents" hidden><h4>Habitantes del mundo</h4><div data-residents></div><h4>Historias individuales</h4><div data-life-minds></div><h4>Relaciones</h4><div data-relations></div><h4>Proyectos colectivos</h4><div data-community-projects></div><h4>Conversaciones del mundo</h4><div data-social-dialogue></div><h4>Personalidad adaptativa</h4><div data-traits></div><h4>Acontecimientos</h4><div data-incidents></div></section><section data-panel="journal" hidden><h4>Descubrimientos</h4><div data-findings></div><h4>Experiencias recientes</h4><div data-journal></div><h4>Conversaciones recordadas</h4><div data-episodes></div></section>';
   host.parentElement.append(panel);
   const inspectToggle=document.createElement("button");inspectToggle.type="button";inspectToggle.textContent="Mente / chat";inspectToggle.className="nia-inspect-toggle";inspectToggle.setAttribute("aria-pressed","false");host.querySelector(".npc-avatar-head").append(inspectToggle);inspectToggle.addEventListener("click",()=>{const active=host.parentElement.classList.toggle("inspect-mode");inspectToggle.setAttribute("aria-pressed",String(active));});
   const debugBtn=document.getElementById("nia-debug");debugBtn?.addEventListener("click",()=>{const active=transcript.classList.toggle("show-debug");debugBtn.setAttribute("aria-pressed",String(active));});
@@ -77,6 +77,9 @@
     const rel=q("[data-relations]");rel.replaceChildren();for(const [key,v] of Object.entries(s.community.relations)){const el=document.createElement("p");el.textContent=key.replace("nia","NIA").replace("luma","Luma").replace("teo","Teo").replace(":"," ↔ ")+" · confianza "+Math.round(v.trust*100)+"% · afinidad "+Math.round(v.affinity*100)+"% · "+v.meetings+" conversaciones · "+v.conflicts+" desacuerdos";rel.append(el);}
     const cp=q("[data-community-projects]");cp.replaceChildren();for(const proj of s.community.projects){const def=W.communityProjects.find(p=>p.id===proj.id),el=document.createElement("article"),title=document.createElement("strong"),progress=document.createElement("progress"),detail=document.createElement("small");el.className="nia-project";title.textContent=def.name;progress.max=def.steps.length;progress.value=proj.stage;detail.textContent=proj.done?"Terminado por "+proj.contributions.join(", "):def.steps[proj.stage].actor+" · "+def.steps[proj.stage].verb;el.append(title,progress,detail);cp.append(el);}
     const talk=q("[data-social-dialogue]");talk.replaceChildren();for(const e of s.community.dialogue.slice(-8).reverse()){const line=document.createElement("p");line.textContent=e.actor.toUpperCase()+": "+e.text;talk.append(line);}
+    const mind=s.community.minds.nia;q("[data-mind-life]").textContent=world.mood("nia")+" · "+mind.credits+" aportes · "+(mind.memories.at(-1)?.text||"Sin experiencias todavía");
+    const food=q("[data-food-detail]");food.textContent="Ingredientes: "+(Object.entries(s.farm.ingredients).filter(([,v])=>v>0).map(([k,v])=>k+" ×"+v).join(", ")||"ninguno")+" · Platos: "+(Object.entries(s.farm.dishes).filter(([,v])=>v>0).map(([k,v])=>k+" ×"+v).join(", ")||"ninguno");
+    const minds=q("[data-life-minds]");minds.replaceChildren();for(const id of ["nia","luma","teo"]){const data=s.community.minds[id],article=document.createElement("article"),heading=document.createElement("strong"),summary=document.createElement("p");article.className="nia-life-card";heading.textContent=id.toUpperCase()+" · "+world.mood(id);summary.textContent="Cocina "+data.skills.cooking+" · Agricultura "+data.skills.gardening+" · Construcción "+data.skills.craft+" · Estudio "+data.skills.study+" · Social "+data.skills.social+" · Aportes "+data.credits;article.append(heading,summary);for(const e of data.memories.slice(-3).reverse()){const line=document.createElement("small");line.textContent=e.text;article.append(line);}minds.append(article);}
     q("[data-production]").textContent=s.farm.harvests+" cosechas · "+s.farm.cooked+" raciones preparadas · "+s.farm.eaten+" consumidas";
     q("[data-residents]").textContent=s.residents.map(p=>p.name+" · "+p.role+" · confianza "+Math.round(p.trust*100)+"% · encuentros "+p.meetings+" · hambre "+Math.round(p.hunger*100)+"% · cansancio "+Math.round(p.fatigue*100)+"% · higiene "+Math.round(p.hygiene*100)+"% pendiente · ropa "+Math.round(p.laundry*100)+"% pendiente · "+(p.activity?world.farmAction(p.activity)||p.activity:"")+" · "+(p.goal?W.places.find(x=>x.id===p.goal)?.label:"en reposo")).join("\n");
     q("[data-traits]").textContent=Object.entries(s.traits).map(([k,v])=>({curiosity:"Curiosidad",patience:"Paciencia",cooperation:"Cooperación",confidence:"Confianza"}[k]||k)+" "+Math.round(v*100)+"%").join(" · ");
@@ -260,6 +263,7 @@
     const project=(id,asset,x,z,w,h,d)=>{const group=new THREE.Group();group.visible=false;scene.add(group);communityMeshes.set(id,group);decor("project-"+id,asset,x,z,w,h,d,0,group,0,()=>group.visible);return group;};
     const table=project("table","interiors/table",13.9,7.5,1.5,.8,.9);decor("community-chair-1","chairs/chair_08",12.8,7.5,.5,.95,.55,Math.PI/2,table,0,()=>table.visible);decor("community-chair-2","chairs/chair_04",15,7.5,.5,.95,.55,-Math.PI/2,table,0,()=>table.visible);
     project("library","interiors/cabinet_2",14.7,5.1,1.1,1.2,.6);project("garden","deds_others/plants_02",11.6,8,.55,.85,.55);
+    for(const id of ["nia","luma","teo"])for(const [key,asset,size] of [["water","interiors/cup",[.12,.15,.12]],["meal","foods/bread_03",[.13,.12,.12]],["book","entertainment/book_01",[.27,.07,.21]],["kitchen","electronics_kitchen/spoon_02",[.08,.25,.07]],["laundry","interiors/t_shirt",[.34,.25,.14]],["garden","bath_hygiene/watering_can_01",[.28,.28,.16]],["harvest","foods/potato_02",[.13,.12,.13]]])slot("held-"+id+"-"+key,asset,[0,-5,0],size,scene,null,()=>heldActivity(id)===key);
     heldCup=new THREE.Mesh(new THREE.CylinderGeometry(.065,.047,.12,12),new THREE.MeshStandardMaterial({color:0x77c7e8}));heldCup.visible=false;scene.add(heldCup);
     roomLamp=new THREE.Group();roomLamp.position.set(14.5,.65,-1.15);scene.add(roomLamp);roomLamp.visible=false;decor("nia-lamp","interiors/lamp",0,0,.35,.45,.35,0,roomLamp,0,()=>roomLamp.visible);
     const glow=new THREE.PointLight(0xffbf75,1.1,3);glow.position.y=.38;roomLamp.add(glow);
@@ -272,7 +276,7 @@
   function clearResidentAvatars(){
     for(const m of residentMeshes.values()){
       if(m.avatar){window.NpcIntResidentRig.dispose(m.avatar);m.group.remove(m.avatar.root);m.avatar=null;}
-      m.fallback.visible=true;
+      m.ik=null;m.fallback.visible=true;
     }
   }
   function loadResidentAvatars(size,center,minY){
@@ -280,7 +284,7 @@
     for(const m of residentMeshes.values()){
       try{
         m.avatar=window.NpcIntResidentRig.create(THREE,SkeletonUtils.clone,model,clips,{scale:1.8/size.y,offset:{x:-center.x,y:-minY,z:-center.z},color:m.color,idle:policy.choose(clips,"idle"),walk:locomotionClip("walk"),run:locomotionClip("run"),sit:policy.chooseExact(clips,"chairSit"),talk:policy.chooseExact(clips,"talking")});
-        m.group.add(m.avatar.root);m.fallback.visible=false;
+        m.group.add(m.avatar.root);m.ik=window.NpcIntRigIK?.create(THREE,m.avatar.model)||null;m.fallback.visible=false;
       }catch(e){console.warn("Resident FBX",e);m.fallback.visible=true;}
     }
   }
@@ -318,6 +322,37 @@
     root.updateMatrixWorld(true);const p=hip.getWorldPosition(new THREE.Vector3());
     root.position.x+=(contact.x-p.x)*weight;root.position.z+=(contact.z-p.z)*weight;root.position.y+=(contact.y+.07-p.y)*weight;
   }
+  function activeInteraction(id){
+    if(id==="nia"){const t=world.task;if(t?.kind==="interact")return {key:t.object.id,verb:t.farmAction,elapsed:t.elapsed,duration:t.duration};
+      if(t?.kind==="observe"&&world.activeGoal?.key==="hobby:study")return {key:"book",elapsed:t.elapsed,duration:t.duration};return null;}
+    const p=world.socialActor(id);if(!p?.activity||p.path.length)return null;
+    const key=p.activity==="drink"?"water":p.activity==="hobby"&&p.hobby==="study"?"book":p.activity;
+    const duration=key==="book"?12:W.objects.find(o=>o.id===key)?.duration||12;
+    return {key,verb:p.farmVerb,elapsed:Math.max(0,duration-(p.actionUntil-world.age)),duration};
+  }
+  function heldActivity(id){
+    const a=activeInteraction(id);if(!a)return null;
+    if(a.key.startsWith("crop"))return a.verb==="Regar"?"garden":a.verb==="Cosechar"?"harvest":null;
+    return ["water","meal","book","kitchen","laundry"].includes(a.key)?a.key:null;
+  }
+  function updateHeld(id,root,ik){
+    const action=activeInteraction(id),key=heldActivity(id);
+    for(const k of ["water","meal","book","kitchen","laundry","garden","harvest"]){const m=habitatAssets?.loaded.get("held-"+id+"-"+k)?.mesh;if(m)m.visible=false;}
+    if(!automatic||paused||!ikEnabled||!ik||!root||!action||!key)return;
+    const mesh=habitatAssets?.loaded.get("held-"+id+"-"+key)?.mesh;
+    const progress=Math.max(0,Math.min(1,action.elapsed/Math.max(.01,action.duration))),envelope=Math.min(1,progress*5,(1-progress)*5);
+    if(envelope<.08)return;
+    const phase=action.elapsed*4,drink=key==="water"||key==="meal",both=key==="book"||key==="laundry"||key==="garden";
+    const lift=drink?.28+.18*Math.sin(phase*.55):key==="book"?.08:key==="kitchen"?.03*Math.sin(phase):key==="garden"?-.16:0;
+    const height=drink?1.07+lift:key==="book"?1.04:key==="garden"?.83:key==="harvest"?.86:1.02+lift;
+    const yaw=id==="nia"?root.rotation.y-modelFacing:root.rotation.y;
+    const local=(x,y,z)=>new THREE.Vector3(x,y,z).applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(root.position);
+    const goal=local(both?.12:.22,height,drink?.29:.40+(key==="kitchen"?.06*Math.sin(phase):0));
+    const hand=ik.reach(goal,.72*envelope);
+    if(!hand)return;
+    if(both)ik.reach(local(-.13,height,.40),.6*envelope,"left");
+    if(mesh){mesh.position.copy(hand);mesh.position.y-=mesh.userData.fittedSize[1]*.35;mesh.rotation.set(key==="garden"?.7*envelope:drink?-.22*Math.sin(phase*.55):0,yaw,0);mesh.visible=true;}
+  }
   function updateEmbodiment(dt){
     for(const person of world.residents){
       const m=residentMeshes.get(person.id);if(!m)continue;
@@ -333,8 +368,8 @@
         else if(pose?.seat)m.group.rotation.y+=W.angleDelta(pose.seat.yaw,m.group.rotation.y)*(1-Math.exp(-dt*10));else if(act){const yaw=interactionYaw(person.id,act);if(Number.isFinite(yaw))m.group.rotation.y+=W.angleDelta(yaw,m.group.rotation.y)*(1-Math.exp(-dt*10));}
         m.avatar.root.rotation.y=modelFacing;
         const talking=!moving&&social?.actors[social.index%2]===person.id;
-        window.NpcIntResidentRig.update(m.avatar,dt,moving?speed:0,world.gait,talking?"talk":pose?"activity":null,talking?null:pose?.clip);
-        m.seatBlend=W.smooth(m.seatBlend||0,pose?.seat?Math.min(1,Math.max(0,(person.actionUntil-world.age)/1.15)):0,dt,5);if(pose?.seat)alignSeat(m.group,m.avatar.model,pose.seat,dt,m.seatBlend);
+        m.ik?.restore();window.NpcIntResidentRig.update(m.avatar,dt,moving?speed:0,world.gait,talking?"talk":pose?"activity":null,talking?null:pose?.clip);
+        m.seatBlend=W.smooth(m.seatBlend||0,pose?.seat?Math.min(1,Math.max(0,(person.actionUntil-world.age)/1.15)):0,dt,5);if(pose?.seat)alignSeat(m.group,m.avatar.model,pose.seat,dt,m.seatBlend);updateHeld(person.id,m.group,m.ik);
       }
       else{const swing=moving?Math.sin(world.age*8)*.45:0;m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;}
     }
@@ -344,10 +379,8 @@
     for(const plot of world.farm.plots){const soil=farmSoils.get(plot.id);if(soil)soil.material.color.setRGB(.46-.20*plot.water,.32-.13*plot.water,.18-.07*plot.water);}
     for(const [id,mesh] of stationMeshes){const fault=world.incidents.some(i=>i.object===id&&i.status==="open");mesh.material.color.setHex(fault?0xf7a05b:world.stationOwner(id)?0xf3d18d:0x72d6b0);mesh.material.emissive.setHex(fault?0xf7a05b:world.stationOwner(id)?0xf3d18d:0x72d6b0);}
     for(const {sprite,p} of labels3D)sprite.visible=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>3||camera.position.y>5;
-    if(!heldCup)return;heldCup.visible=false;
-    if(!automatic||paused||!ikEnabled||!rigIK||!body)return;
-    if(world.task?.object?.id==="water"){const target=new THREE.Vector3(0,1.12,.36);target.applyAxisAngle(new THREE.Vector3(0,1,0),body.rotation.y-modelFacing);target.add(body.position);const hand=rigIK.reach(target,.6);if(hand){heldCup.position.copy(hand);heldCup.position.y+=.04;heldCup.visible=true;}}
-    if(world.speed<.03&&!["jump","dance"].includes(world.task?.kind))rigIK.ground();
+    if(heldCup)heldCup.visible=false;updateHeld("nia",body,rigIK);
+    if(automatic&&!paused&&ikEnabled&&rigIK&&body&&world.speed<.03&&!niaPose?.seat&&!["jump","dance"].includes(world.task?.kind))rigIK.ground();
   }
   function scheduleDeliberation(now,available){
     const q=window.NpcIntQwenBrowser,neural=window.NpcIntNeuralWeb?.state;
@@ -592,7 +625,7 @@
   $("[data-life]").addEventListener("click",()=>{worldOn=!worldOn;$("[data-life]").setAttribute("aria-pressed",String(worldOn));if(!worldOn){if(world.activeGoal)world.finishGoal("interrupted","Autonomía desactivada");if(world.task?.source==="auto"){world.task=null;world.speed=0;worldKind="";state("idle");}saveLife();}});
   $("[data-speed]").addEventListener("change",e=>{simRate=[1,2,4].includes(Number(e.target.value))?Number(e.target.value):1;});
   $("[data-map]").addEventListener("click",()=>{if(!camera||!controls)return;follow=false;$("[data-follow]").setAttribute("aria-pressed","false");controls.target.set(0,0,0);controls.maxDistance=65;camera.position.set(0,49,32);controls.update();});
-  $("[data-ik]").addEventListener("click",()=>{ikEnabled=!ikEnabled;$("[data-ik]").setAttribute("aria-pressed",String(ikEnabled));if(!ikEnabled)rigIK?.restore();contact(ikEnabled?"IK experimental activado":"IK experimental desactivado");});
+  $("[data-ik]").addEventListener("click",()=>{ikEnabled=!ikEnabled;$("[data-ik]").setAttribute("aria-pressed",String(ikEnabled));if(!ikEnabled)rigIK?.restore();for(const m of residentMeshes.values())m.ik?.restore();$("[data-ik]").textContent=ikEnabled?"IK activo":"IK desactivado";contact(ikEnabled?"IK experimental activado":"IK experimental desactivado");});
   $("[data-farm]").addEventListener("click",()=>{if(!camera||!controls)return;follow=false;$("[data-follow]").setAttribute("aria-pressed","false");controls.target.set(-11,0,9.5);controls.maxDistance=70;camera.position.set(-8,13,20);controls.update();});
   $("[data-community]").addEventListener("click",()=>{if(!camera||!controls)return;follow=false;$("[data-follow]").setAttribute("aria-pressed","false");controls.target.set(13,.4,6.5);controls.maxDistance=70;camera.position.set(7,10,13);controls.update();});
   $("[data-room]").addEventListener("click",()=>{if(!camera||!controls)return;follow=false;$("[data-follow]").setAttribute("aria-pressed","false");controls.target.set(13,.55,0);controls.maxDistance=70;camera.position.set(7.8,7,6.5);controls.update();});
@@ -632,7 +665,7 @@
           if(intent.topic==="community")reply=world.communityReply();
           else if(intent.topic==="social")reply=world.socialReply();
           else if(intent.topic==="hobby")reply="Mis aficiones actuales son "+Object.entries(world.community.hobbies.nia).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({music:"música",study:"lectura",garden:"jardinería"})[k]+" "+Math.round(v*100)+"%").join(", ")+". He dedicado tiempo libre a "+world.community.activities.nia+" actividades.";
-          else if(intent.topic==="farm")reply=world.farmReply();
+          else if(intent.topic==="farm")reply=world.farmReply()+" "+(world.farm.lastCooked?"Último plato: "+world.farm.lastCooked+".":"Aún no hemos cocinado.");
           else if(intent.topic==="object"){reply=world.objectReply(intent.object);const binding=habitatAssets?.statusFor(intent.object);if(binding?.state==="ready"&&binding.actions.length)reply+=" En esta estación puedo "+binding.actions.join(" o ")+".";}
           else if(intent.topic==="perception")reply=world.visible.length?"Ahora percibo "+world.visible.map(id=>W.objects.find(o=>o.id===id).name).join(", ")+".":"No detecto ninguna estación dentro de mi campo de percepción actual.";
           else if(intent.topic==="residents")reply=world.residents.map(p=>p.name+" es "+p.role.toLowerCase()+"; nos hemos encontrado "+p.meetings+" veces y nuestra confianza es "+Math.round(p.trust*100)+"%").join(". ")+".";
