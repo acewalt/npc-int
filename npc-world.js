@@ -170,7 +170,7 @@
     for(const p of projects){const v=data.projectState?.[p.id];if(v){const stage=Math.min(p.stages.length,count(v.stage));this.projects[p.id]={stage,readyAt:n(v.readyAt,0,this.age+3600),completedAt:stage===p.stages.length?n(v.completedAt,0,this.age):null};}}
     this.achievements=projects.filter(p=>this.projects[p.id].stage===p.stages.length).map(p=>({id:p.id,label:p.name,age:this.projects[p.id].completedAt}));
     this.turnSerial=count(data.turnSerial);
-    this.episodes=(Array.isArray(data.episodes)?data.episodes:[]).slice(-160).filter(e=>e&&typeof e.text==="string").map(e=>({id:count(e.id),age:n(e.age,0,this.age),text:str(e.text),reply:str(e.reply),status:["received","answered","deferred","failed"].includes(e.status)?e.status:"received"}));
+    this.episodes=(Array.isArray(data.episodes)?data.episodes:[]).slice(-160).filter(e=>e&&typeof e.text==="string").map(e=>({id:count(e.id),age:n(e.age,0,this.age),text:typeof e.text==="string"?e.text.slice(0,1200):"",reply:typeof e.reply==="string"?e.reply.slice(0,1800):"",status:["received","answered","deferred","failed"].includes(e.status)?e.status:"received"}));
     this.turnSerial=Math.max(this.turnSerial,...this.episodes.map(e=>e.id));
     this.goalCounts=Object.fromEntries(Object.entries(data.goalCounts||{}).filter(([k,v])=>typeof k==="string"&&k.length<=100&&Number.isFinite(v)).slice(0,512).map(([k,v])=>[k,count(v)]));
     this.reflection=str(data.reflection,this.reflection);this.lastReflection=n(data.lastReflection,0,this.age);this.quietTime=n(data.quietTime,0,this.age);
@@ -206,14 +206,14 @@
     this.emit("milestone",{description:this.reflection});
   }
   receive(text){
-    const e={id:++this.turnSerial,age:this.age,text:String(text).slice(0,300),reply:"",status:"received"};this.episodes.push(e);if(this.episodes.length>160)this.episodes.shift();return e.id;
+    const e={id:++this.turnSerial,age:this.age,text:String(text).slice(0,1200),reply:"",status:"received"};this.episodes.push(e);if(this.episodes.length>160)this.episodes.shift();return e.id;
   }
   answer(id,reply,status="answered"){
     const e=this.episodes.find(e=>e.id===id);if(!e||e.status!=="received")return false;
-    e.reply=String(reply||"").slice(0,300);e.status=["answered","deferred","failed"].includes(status)?status:"answered";return true;
+    e.reply=String(reply||"").slice(0,1800);e.status=["answered","deferred","failed"].includes(status)?status:"answered";return true;
   }
   recall(query=""){
-    const words=norm(query).split(/\W+/).filter(w=>w.length>3&&!["recuerdas","recuerdo","dijiste","dije","sobre","cuando"].includes(w));
+    const words=norm(query).split(/\W+/).filter(w=>w.length>3&&!["recuerdas","recuerdo","dijiste","dije","sobre","cuando","algo","decir","dicho"].includes(w));
     return this.episodes.filter(e=>e.status==="answered"||e.status==="deferred").map(e=>({e,score:words.filter(w=>norm(e.text+" "+e.reply).includes(w)).length})).filter(x=>!words.length||x.score>0).sort((a,b)=>b.score-a.score||b.e.id-a.e.id).slice(0,3).map(x=>({...x.e}));
   }
   projectSummary(){return projects.map(p=>({id:p.id,name:p.name,stage:this.projects[p.id].stage,total:p.stages.length,next:p.stages[this.projects[p.id].stage]?.label||null,readyAt:this.projects[p.id].readyAt,done:this.projects[p.id].completedAt!==null}));}
