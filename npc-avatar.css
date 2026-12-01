@@ -140,3 +140,5 @@ body{background:#101923;color:var(--text);font-family:system-ui,sans-serif}
  .hint{display:none}
 }
 @media(max-height:500px) and (max-width:760px){.npc-workspace,.npc-workspace.inspect-mode{grid-template-rows:minmax(90px,35%) minmax(0,1fr)}.npc-avatar-stage .npc-minimap,.npc-world-hud{display:none}.npc-animation-panel{display:none}}
+
+.nia-inspector [data-residents],.nia-inspector [data-incidents]{white-space:pre-line;line-height:1.65;color:#b9ced9}.nia-inspector [data-traits]{line-height:1.6;color:#b9ced9}.nia-tabs button{min-width:58px}.npc-avatar-head{justify-content:flex-start}.npc-avatar-head strong{margin-right:auto}@media(max-width:760px){.nia-tabs button{flex:1 1 26%;min-height:40px}.npc-avatar-head button{min-height:36px}.nia-inspector section{padding-bottom:24px}}
