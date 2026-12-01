@@ -12,6 +12,13 @@
  places.push({id:"cuarto",label:"mi cuarto",x:6.7,z:0},{id:"escritorio",label:"escritorio del cuarto",x:7.6,z:-1.1},{id:"cama",label:"cama del cuarto",x:7.5,z:1.1});
  const farmPlaces=[{id:"parcela1",label:"parcela de zanahorias",x:-10.5,z:7},{id:"parcela2",label:"parcela de patatas",x:-10.5,z:10},{id:"parcela3",label:"parcela de tomates",x:-6.5,z:10.5},{id:"cocina",label:"cocina comunitaria",x:0,z:10.5},{id:"comedor",label:"comedor",x:4,z:10.5},{id:"terraza",label:"terraza de descanso",x:10.5,z:7},{id:"dormitorio",label:"dormitorio comunitario",x:11,z:-4.5},{id:"almacen",label:"almacén de semillas",x:-10.5,z:-7}];
  places.push(...farmPlaces);
+ const socialPlaces=[{id:"lumaHome",label:"cuarto de Luma",x:-10.8,z:-1.2},{id:"teoHome",label:"cuarto de Teo",x:10.8,z:-9.6},{id:"club",label:"club de ocio",x:-3,z:10.5},{id:"community",label:"sala comunitaria",x:10.5,z:3.5}];
+ places.push(...socialPlaces);
+ const communityProjects=[
+ {id:"table",name:"Mesa comunitaria",steps:[{actor:"teo",site:"taller",verb:"Fabricar estructura"},{actor:"nia",site:"taller",verb:"Preparar tablero"},{actor:"luma",site:"community",verb:"Montar mesa"}],cost:2},
+ {id:"library",name:"Biblioteca compartida",steps:[{actor:"luma",site:"biblioteca",verb:"Catalogar libros"},{actor:"teo",site:"taller",verb:"Construir estante"},{actor:"nia",site:"community",verb:"Instalar biblioteca"}],cost:1},
+ {id:"garden",name:"Jardín comunitario",steps:[{actor:"nia",site:"huerto",verb:"Diseñar jardín"},{actor:"luma",site:"parcela1",verb:"Seleccionar plantas"},{actor:"teo",site:"community",verb:"Construir jardineras"}],cost:1}
+ ];
  const farmObjects=[
  ...["zanahorias","patatas","tomates"].map((name,i)=>({id:"crop"+(i+1),place:"parcela"+(i+1),name:"parcela de "+name,type:"farm",duration:4,need:"purpose",gain:.12,farm:true})),
  {id:"kitchen",place:"cocina",name:"cocina",type:"cook",duration:5,need:"purpose",gain:.12,farm:true},
@@ -38,7 +45,7 @@
  ];
  objects.push(...farmObjects);
  // Shared collision geometry: the rendered structures use these same rectangles.
- const obstacles=[{x:-4.3,z:0,hx:.65,hz:1.8},{x:4.4,z:0,hx:.65,hz:1.8},{x:0,z:-4.2,hx:1.25,hz:.55},{x:0,z:4.2,hx:1.25,hz:.55},{x:7.35,z:-2.1,hx:1.1,hz:.09},{x:7.35,z:2.1,hx:1.1,hz:.09},{x:8.4,z:0,hx:.09,hz:2.1}];
+ const obstacles=[{x:-12.65,z:-1.2,hx:.09,hz:1.55},{x:-11.5,z:-2.85,hx:1.15,hz:.09},{x:-11.5,z:.45,hx:1.15,hz:.09},{x:12.65,z:-9.6,hx:.09,hz:1.55},{x:11.5,z:-11.25,hx:1.15,hz:.09},{x:11.5,z:-7.95,hx:1.15,hz:.09},{x:-4.3,z:0,hx:.65,hz:1.8},{x:4.4,z:0,hx:.65,hz:1.8},{x:0,z:-4.2,hx:1.25,hz:.55},{x:0,z:4.2,hx:1.25,hz:.55},{x:7.35,z:-2.1,hx:1.1,hz:.09},{x:7.35,z:2.1,hx:1.1,hz:.09},{x:8.4,z:0,hx:.09,hz:2.1}];
  const clear=(a,b,padding=.35)=>!obstacles.some(o=>{
    let lo=0,hi=1;for(const [axis,half] of [["x",o.hx+padding],["z",o.hz+padding]]){
     const delta=b[axis]-a[axis],min=o[axis]-half,max=o[axis]+half;
@@ -77,6 +84,9 @@
   if(/^(?:cocina|prepara comida|cocina algo)$/.test(s))return {kind:"interact",object:"kitchen"};
   if(/^(?:sientate|sentate|ve a sentarte|sientate en la terraza)$/.test(s))return {kind:"interact",object:"seat"};
   if(/^(?:siembra|riega|cosecha|cultiva)(?: .+)?$/.test(s)){const o=farmObjects.find(o=>o.type==="farm"&&s.includes(o.name.replace("parcela de ","")));return {kind:"interact",object:o?.id||"crop1",farmVerb:s.split(" ")[0]};}
+  if(/^(?:como te llevas con (?:luma|teo)|quienes son tus amigos|que tal tus amigos|como van las relaciones|que hablan entre ustedes)$/.test(s))return {query:true,topic:"social"};
+  if(/^(?:que estan construyendo|que proyectos colectivos tienen|como va la comunidad|que construyen juntos)$/.test(s))return {query:true,topic:"community"};
+  if(/^(?:que haces por diversion|que aficiones tienes|que te gusta hacer)$/.test(s))return {query:true,topic:"hobby"};
   const ref=mention(s)||(reference&&objects.find(o=>o.id===reference));
   if(ref&&(/^(?:y |que paso con |que hay de |como esta |donde esta |para que sirve |ya usaste |usaste |fuiste a |terminaste |que tal |que sabes de )/.test(s)||/^(?:ya lo hiciste|ya la usaste|ya lo usaste|y eso|y esa|y ese)$/.test(s)||norm(ref.name)===s))return {query:true,topic:"object",object:ref.id};
   const clean=s.replace(/^(?:(?:nia(?:-01)?)[,:]?\s+|por favor[,:]?\s+|(?:puedes|podrias|quiero que|me gustaria que)\s+)/,"").replace(/(?:\s+(?:por favor|para ver|a ver|un poco))$/,"");
@@ -94,8 +104,8 @@
  }
  class World{
   constructor(random=Math.random){this.random=random;this.reset();}
-  reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;this.needs={thirst:.24,boredom:.25,knowledge:.5,purpose:.45};this.objectMemory={};this.inventory={notes:0,parts:0};this.journal=[];this.contact=null;this.preferences.interact=.65;this.projects=Object.fromEntries(projects.map(p=>[p.id,{stage:0,readyAt:0,completedAt:null}]));this.achievements=[];this.episodes=[];this.turnSerial=0;this.goalCounts={};this.reflection="Todavía estoy descubriendo este lugar.";this.quietTime=0;this.lastReflection=0;this.identity={purpose:"Entender mi entorno y construir algo propio"};this.research={};this.findings=[];this.reference=null;this.requests={};this.percepts={};this.visible=[];this.traits={curiosity:.65,patience:.55,cooperation:.55,confidence:.5};this.residents=[{id:"luma",name:"Luma",role:"Investigadora",position:{x:-6,z:-5.4},energy:.8,goal:"",next:0,path:[],visits:{},trust:.5,meetings:0,lastMeeting:-100},{id:"teo",name:"Teo",role:"Constructor",position:{x:6,z:-5.4},energy:.8,goal:"",next:0,path:[],visits:{},trust:.5,meetings:0,lastMeeting:-100}];this.incidents=[];this.missions=[];this.maintenance={};this.completedReports=[];this.nextIncident=90;this.lastSense=0;this.advice=null;this.lastAdvice=null;this.farmEnabled=false;this.needs.hunger=.18;this.needs.fatigue=.12;this.farm={seeds:6,produce:3,meals:5,harvests:0,cooked:0,eaten:0,plots:["zanahorias","patatas","tomates"].map((crop,i)=>({id:"crop"+(i+1),crop,growth:0,water:0,stage:"empty"}))};for(const person of this.residents){person.hunger=.20;person.fatigue=.12;person.thirst=.18;person.activity=null;person.actionUntil=0;person.foodEaten=0;}}
-  snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},needs:{...this.needs},farm:JSON.parse(JSON.stringify(this.farm)),farmEnabled:this.farmEnabled,reference:this.reference,requests:JSON.parse(JSON.stringify(this.requests)),perception:{visible:[...this.visible],memory:JSON.parse(JSON.stringify(this.percepts))},traits:{...this.traits},residents:this.residents.map(r=>({...r,position:{...r.position},path:r.path.map(p=>({...p})),visits:{...r.visits}})),incidents:this.incidents.map(i=>({...i})),missions:this.missions.map(m=>({...m,stages:[...m.stages]})),nextIncident:this.nextIncident,maintenance:{...this.maintenance},completedReports:[...this.completedReports],lastAdvice:this.lastAdvice,projects:this.projectSummary(),projectState:Object.fromEntries(Object.entries(this.projects).map(([k,v])=>[k,{...v}])),achievements:this.achievements.map(x=>({...x})),episodes:this.episodes.map(x=>({...x})),reflection:this.reflection,lastReflection:this.lastReflection,quietTime:this.quietTime,day:this.dayState(),research:Object.fromEntries(Object.entries(this.research).map(([k,v])=>[k,{...v,first:{...v.first},second:v.second?{...v.second}:null}])),findings:this.findings.map(f=>({...f})),identity:{...this.identity},goalCounts:{...this.goalCounts},objectMemory:Object.fromEntries(Object.entries(this.objectMemory).map(([k,v])=>[k,{...v}])),inventory:{...this.inventory},journal:this.journal.map(x=>({...x})),contact:this.contact?{...this.contact}:null,object:this.task?.object?.id||null,route:this.task?.path?.map(p=>({...p}))||[],energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
+  reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;this.needs={thirst:.24,boredom:.25,knowledge:.5,purpose:.45};this.objectMemory={};this.inventory={notes:0,parts:0};this.journal=[];this.contact=null;this.preferences.interact=.65;this.projects=Object.fromEntries(projects.map(p=>[p.id,{stage:0,readyAt:0,completedAt:null}]));this.achievements=[];this.episodes=[];this.turnSerial=0;this.goalCounts={};this.reflection="Todavía estoy descubriendo este lugar.";this.quietTime=0;this.lastReflection=0;this.identity={purpose:"Entender mi entorno y construir algo propio"};this.research={};this.findings=[];this.reference=null;this.requests={};this.percepts={};this.visible=[];this.traits={curiosity:.65,patience:.55,cooperation:.55,confidence:.5};this.residents=[{id:"luma",name:"Luma",role:"Investigadora",position:{x:-6,z:-5.4},energy:.8,goal:"",next:0,path:[],visits:{},trust:.5,meetings:0,lastMeeting:-100},{id:"teo",name:"Teo",role:"Constructor",position:{x:6,z:-5.4},energy:.8,goal:"",next:0,path:[],visits:{},trust:.5,meetings:0,lastMeeting:-100}];this.incidents=[];this.missions=[];this.maintenance={};this.completedReports=[];this.nextIncident=90;this.lastSense=0;this.advice=null;this.lastAdvice=null;this.communityEnabled=false;this.community={relations:{"luma:nia":{trust:.5,affinity:.5,meetings:0,conflicts:0,last:-100},"nia:teo":{trust:.5,affinity:.5,meetings:0,conflicts:0,last:-100},"luma:teo":{trust:.5,affinity:.5,meetings:0,conflicts:0,last:-100}},dialogue:[],projects:communityProjects.map(p=>({id:p.id,stage:0,done:false,contributions:[]})),parts:0,exchanges:0,lastSocialCheck:0,conversation:null,conflicts:0,hobbies:{nia:{music:.55,study:.6,garden:.5},luma:{music:.25,study:.8,garden:.65},teo:{music:.65,study:.25,garden:.5}},activities:{nia:0,luma:0,teo:0}};this.farmEnabled=false;this.needs.hunger=.18;this.needs.fatigue=.12;this.farm={seeds:6,produce:3,meals:5,harvests:0,cooked:0,eaten:0,plots:["zanahorias","patatas","tomates"].map((crop,i)=>({id:"crop"+(i+1),crop,growth:0,water:0,stage:"empty"}))};for(const person of this.residents){person.hunger=.20;person.fatigue=.12;person.thirst=.18;person.activity=null;person.actionUntil=0;person.foodEaten=0;person.socialNeed=.35;person.privateFood=0;person.home=person.id+"Home";person.hobby=null;person.communityTask=null;}}
+  snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},needs:{...this.needs},farm:JSON.parse(JSON.stringify(this.farm)),farmEnabled:this.farmEnabled,communityEnabled:this.communityEnabled,community:JSON.parse(JSON.stringify(this.community)),reference:this.reference,requests:JSON.parse(JSON.stringify(this.requests)),perception:{visible:[...this.visible],memory:JSON.parse(JSON.stringify(this.percepts))},traits:{...this.traits},residents:this.residents.map(r=>({...r,position:{...r.position},path:r.path.map(p=>({...p})),visits:{...r.visits}})),incidents:this.incidents.map(i=>({...i})),missions:this.missions.map(m=>({...m,stages:[...m.stages]})),nextIncident:this.nextIncident,maintenance:{...this.maintenance},completedReports:[...this.completedReports],lastAdvice:this.lastAdvice,projects:this.projectSummary(),projectState:Object.fromEntries(Object.entries(this.projects).map(([k,v])=>[k,{...v}])),achievements:this.achievements.map(x=>({...x})),episodes:this.episodes.map(x=>({...x})),reflection:this.reflection,lastReflection:this.lastReflection,quietTime:this.quietTime,day:this.dayState(),research:Object.fromEntries(Object.entries(this.research).map(([k,v])=>[k,{...v,first:{...v.first},second:v.second?{...v.second}:null}])),findings:this.findings.map(f=>({...f})),identity:{...this.identity},goalCounts:{...this.goalCounts},objectMemory:Object.fromEntries(Object.entries(this.objectMemory).map(([k,v])=>[k,{...v}])),inventory:{...this.inventory},journal:this.journal.map(x=>({...x})),contact:this.contact?{...this.contact}:null,object:this.task?.object?.id||null,route:this.task?.path?.map(p=>({...p}))||[],energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
   dayState(){const fraction=(this.age%360)/360;return {number:Math.floor(this.age/360)+1,phase:fraction<.25?"Mañana":fraction<.60?"Día":fraction<.75?"Atardecer":"Noche",fraction};}
   frameSnapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,energy:this.energy,social:this.social,goal:this.activeGoal?.label||this.goal,plan:this.activeGoal,siteMemory:this.siteMemory,goalHistory:this.goalLog,activity:this.task?.kind||"idle",target:this.task?.target?.label||null};}
   emit(type,data){this.events.push({type,age:this.age,...data});if(this.events.length>128)this.events.shift();if(["goal-created","goal-result","object-used","contact","milestone","reflection","discovery","incident","meeting","mission"].includes(type)){this.journal.push({type,age:this.age,text:data.label||data.description||data.reason||type});if(this.journal.length>100)this.journal.shift();}}
@@ -119,6 +129,8 @@
     this.emit("start",{kind,source,target:target?.label||null});return true;
   }
   complete(){const t=this.task;if(!t)return;if(t.target)this.visits[t.target.id]=(this.visits[t.target.id]||0)+1;
+    if(this.communityEnabled&&t.target&&this.activeGoal?.key.startsWith("community:"))this.communityContribution("nia",this.activeGoal.key.split(":")[1],t.target.id);
+    if(this.communityEnabled&&t.target&&this.activeGoal?.key.startsWith("hobby:"))this.doHobby("nia",this.activeGoal.key.split(":")[1]);
     if(t.object){if(this.farmEnabled&&t.object.id==="bed")this.needs.fatigue=clamp(this.needs.fatigue-.75,0,1);if(this.farmEnabled&&t.object.id==="bench")this.needs.fatigue=clamp(this.needs.fatigue-.28,0,1);if(t.object.farm&&(!this.farmAction(t.object.id)||t.farmAction!==this.farmAction(t.object.id)||!this.farmUse(t.object.id,this))){this.last="No pude usar "+t.object.name+": recursos o estado cambiaron";this.emit("complete",{kind:t.kind,source:t.source,description:this.last});if(this.activeGoal)this.finishGoal("failed",this.last);this.task=null;this.speed=0;this.next=this.age+.5;return;}this.useObject(t.object);this.advanceProject(t.object.id);}
     this.last=t.object?"Utilicé "+t.object.name:t.target?"Llegué a "+t.target.label:({jump:"Terminé un salto",dance:"Terminé de bailar",rest:"Terminé de descansar",observe:"Observé el entorno"})[t.kind];
     this.history.push({age:this.age,kind:t.kind,source:t.source,target:t.target?.id||null,object:t.object?.id||null});if(this.history.length>80)this.history.shift();
@@ -134,9 +146,9 @@
     this.task=null;this.speed=0;this.goal="Elegir mi próxima actividad";this.next=this.age+.5+this.random()*1.3;}
   step(dt,context={}){
     dt=clamp(Number(dt)||0,0,.25);const view=()=>context.compact?this.frameSnapshot():this.snapshot();if(!dt)return view();
-    this.age+=dt;if(context.farm)this.farmEnabled=true;if(this.farmEnabled)this.tickFarm(dt);if(context.extended)this.tickHabitat(dt);if(!this.task&&!this.activeGoal)this.quietTime+=dt;
+    this.age+=dt;if(context.community)this.communityEnabled=true;if(context.farm)this.farmEnabled=true;if(this.farmEnabled)this.tickFarm(dt);if(context.extended)this.tickHabitat(dt);if(this.communityEnabled)this.tickCommunity(dt);if(!this.task&&!this.activeGoal)this.quietTime+=dt;
     for(const [k,r] of Object.entries({thirst:.0018,boredom:.0026,knowledge:.0012,purpose:.0015}))this.needs[k]=clamp(this.needs[k]+dt*r,0,1);
-    if(context.attentive&&(!this.task||!["jump","interact"].includes(this.task.kind))){this.speed=0;return view();}
+    if((context.attentive||this.communityEnabled&&this.community.conversation?.actors.includes("nia"))&&(!this.task||!["jump","interact"].includes(this.task.kind))){this.speed=0;return view();}
     this.curiosity=clamp(this.curiosity+dt*.007,0,1);this.social=clamp(this.social+dt*.003,0,1);
     if(this.task){const t=this.task;
       t.elapsed+=dt;
@@ -193,7 +205,14 @@
     for(const k of Object.keys(this.needs))this.needs[k]=n(data.needs?.[k],0,1,this.needs[k]);
     for(const o of objects){const v=data.objectMemory?.[o.id];if(v&&typeof v==="object")this.objectMemory[o.id]={uses:count(v.uses),lastUsed:n(v.lastUsed,0,this.age),effect:n(v.effect,0,1)};}
     this.inventory={notes:count(data.inventory?.notes),parts:count(data.inventory?.parts)};
-    this.farmEnabled=!!data.farmEnabled;
+    this.farmEnabled=!!data.farmEnabled;this.communityEnabled=!!data.communityEnabled;
+    if(data.community){const c=data.community;
+      for(const k of Object.keys(this.community.relations)){const v=c.relations?.[k];if(v)this.community.relations[k]={trust:n(v.trust,0,1,.5),affinity:n(v.affinity,0,1,.5),meetings:count(v.meetings),conflicts:count(v.conflicts),last:n(v.last,-100,this.age,-100)};}
+      this.community.dialogue=(Array.isArray(c.dialogue)?c.dialogue:[]).slice(-80).filter(x=>x&&["nia","luma","teo"].includes(x.actor)).map(x=>({actor:x.actor,text:str(x.text),age:n(x.age,0,this.age)}));
+      for(const p of this.community.projects){const def=communityProjects.find(x=>x.id===p.id),v=c.projects?.find?.(x=>x.id===p.id);if(v){p.stage=Math.min(def.steps.length,count(v.stage));p.done=p.stage===def.steps.length;p.contributions=def.steps.slice(0,p.stage).map(x=>x.actor);}}
+      for(const k of ["parts","exchanges","conflicts"])this.community[k]=count(c[k]);
+      for(const id of ["nia","luma","teo"]){this.community.activities[id]=count(c.activities?.[id]);for(const key of ["music","study","garden"])this.community.hobbies[id][key]=n(c.hobbies?.[id]?.[key],.1,.95,this.community.hobbies[id][key]);}
+    }
     if(data.farm){for(const key of ["seeds","produce","meals","harvests","cooked","eaten"])this.farm[key]=count(data.farm[key]);for(const plot of this.farm.plots){const v=data.farm.plots?.find?.(x=>x.id===plot.id);if(v&&["empty","growing","ready"].includes(v.stage)){plot.stage=v.stage;plot.growth=n(v.growth,0,1);plot.water=n(v.water,0,1);}}}
     this.journal=(Array.isArray(data.journal)?data.journal:[]).slice(-100).filter(j=>j&&typeof j.text==="string").map(j=>({type:str(j.type),age:n(j.age,0,this.age),text:str(j.text)}));
     for(const p of projects){const v=data.projectState?.[p.id];if(v){const stage=Math.min(p.stages.length,count(v.stage));this.projects[p.id]={stage,readyAt:n(v.readyAt,0,this.age+3600),completedAt:stage===p.stages.length?n(v.completedAt,0,this.age):null};}}
@@ -209,7 +228,7 @@
     this.reference=objects.some(o=>o.id===data.reference)?data.reference:null;
     for(const o of objects){const v=data.requests?.[o.id];if(v&&["pending","completed","interrupted","failed"].includes(v.status))this.requests[o.id]={status:v.status,age:n(v.age,0,this.age),goalId:count(v.goalId),reason:str(v.reason)};const m=data.perception?.memory?.[o.id];if(m)this.percepts[o.id]={lastSeen:n(m.lastSeen,0,this.age),seen:count(m.seen)};}
     for(const k of Object.keys(this.traits))this.traits[k]=n(data.traits?.[k],.1,.95,this.traits[k]);
-    for(const person of this.residents){const v=data.residents?.find?.(x=>x.id===person.id);if(!v)continue;const pos={x:n(v.position?.x,-BOUNDS,BOUNDS,person.position.x),z:n(v.position?.z,-BOUNDS,BOUNDS,person.position.z)};if(clear(pos,pos))person.position=pos;person.energy=n(v.energy,0,1,.8);person.hunger=n(v.hunger,0,1,.2);person.fatigue=n(v.fatigue,0,1,.12);person.thirst=n(v.thirst,0,1,.18);person.foodEaten=count(v.foodEaten);person.trust=n(v.trust,0,1,.5);person.meetings=count(v.meetings);person.lastMeeting=n(v.lastMeeting,-100,this.age,-100);person.next=this.age;for(const p of places)person.visits[p.id]=count(v.visits?.[p.id]);}
+    for(const person of this.residents){const v=data.residents?.find?.(x=>x.id===person.id);if(!v)continue;const pos={x:n(v.position?.x,-BOUNDS,BOUNDS,person.position.x),z:n(v.position?.z,-BOUNDS,BOUNDS,person.position.z)};if(clear(pos,pos))person.position=pos;person.energy=n(v.energy,0,1,.8);person.hunger=n(v.hunger,0,1,.2);person.fatigue=n(v.fatigue,0,1,.12);person.thirst=n(v.thirst,0,1,.18);person.foodEaten=count(v.foodEaten);person.socialNeed=n(v.socialNeed,0,1,.35);person.privateFood=Math.min(2,count(v.privateFood));person.trust=n(v.trust,0,1,.5);person.meetings=count(v.meetings);person.lastMeeting=n(v.lastMeeting,-100,this.age,-100);person.next=this.age;for(const p of places)person.visits[p.id]=count(v.visits?.[p.id]);}
     this.incidents=(Array.isArray(data.incidents)?data.incidents:[]).slice(-20).filter(v=>v&&objects.some(o=>o.id===v.object)&&["open","resolved"].includes(v.status)).map(v=>({id:str(v.id),object:v.object,age:n(v.age,0,this.age),status:v.status}));
     this.missions=(Array.isArray(data.missions)?data.missions:[]).slice(-24).filter(v=>v&&typeof v.id==="string"&&Array.isArray(v.stages)&&v.stages.length>=2&&v.stages.length<=4&&v.stages.every(id=>objects.some(o=>o.id===id))).map(v=>({id:str(v.id),name:str(v.name),reason:str(v.reason),stages:v.stages.slice(),stage:Math.min(v.stages.length,count(v.stage)),incident:typeof v.incident==="string"?v.incident:null,created:n(v.created,0,this.age)}));
     this.nextIncident=n(data.nextIncident,this.age,this.age+3600,this.age+90);
@@ -274,7 +293,7 @@
     const f=this.farm,p=f.plots.find(p=>p.id===id),needs=actor===this?this.needs:actor;
     if(p){if(action==="Sembrar"){f.seeds--;p.stage="growing";p.growth=0;p.water=.55;}else if(action==="Regar")p.water=1;else{f.produce+=5;f.seeds+=2;f.harvests++;p.stage="empty";p.growth=0;p.water=0;}needs.fatigue=clamp(needs.fatigue+.06,0,1);}
     else if(id==="kitchen"){f.produce-=2;f.meals+=4;f.cooked+=4;needs.fatigue=clamp(needs.fatigue+.035,0,1);}
-    else if(id==="meal"){if(f.meals>0)f.meals--;else f.produce--;f.eaten++;needs.hunger=clamp(needs.hunger-.74,0,1);actor.energy=clamp(actor.energy+.16,0,1);if(actor!==this)actor.foodEaten++;}
+    else if(id==="meal"){if(f.meals>0)f.meals--;else f.produce--;f.eaten++;if(this.communityEnabled&&actor!==this&&actor.privateFood<1&&f.meals>6){f.meals--;actor.privateFood++;}needs.hunger=clamp(needs.hunger-.74,0,1);actor.energy=clamp(actor.energy+.16,0,1);if(actor!==this)actor.foodEaten++;}
     else if(id==="seat"){actor.energy=clamp(actor.energy+.3,0,1);needs.fatigue=clamp(needs.fatigue-.38,0,1);}
     else if(id==="bunk"){actor.energy=clamp(actor.energy+.7,0,1);needs.fatigue=clamp(needs.fatigue-.85,0,1);}
     else if(id==="seeds")f.seeds+=3;
@@ -289,11 +308,61 @@
     for(const p of this.farm.plots)if(p.stage==="growing"&&p.water>0){p.growth=clamp(p.growth+dt/75,0,1);p.water=clamp(p.water-dt/110,0,1);if(p.growth>=1)p.stage="ready";}
   }
   farmReply(){const f=this.farm;return "Granja: "+f.plots.map(p=>p.crop+" "+(p.stage==="empty"?"sin sembrar":p.stage==="ready"?"listas para cosechar":Math.round(p.growth*100)+"% de crecimiento")).join(", ")+". Almacén: "+f.seeds+" semillas, "+f.produce+" verduras y "+f.meals+" comidas. Hemos cosechado "+f.harvests+" veces.";}
+  socialActor(id){return id==="nia"?this:this.residents.find(p=>p.id===id);}
+  socialPosition(id){return this.socialActor(id)?.position;}
+  socialNeed(id){const a=this.socialActor(id);return id==="nia"?this.social:a.socialNeed;}
+  socialComfort(id){const a=this.socialActor(id),needs=id==="nia"?a.needs:a;return a.energy>.38&&needs.hunger<.78&&needs.fatigue<.82&&needs.thirst<.88;}
+  relation(a,b){return this.community.relations[[a,b].sort().join(":")];}
+  saySocial(actor,text){this.community.dialogue.push({actor,text,age:this.age});if(this.community.dialogue.length>80)this.community.dialogue.shift();}
+  beginConversation(a,b){
+    const c=this.community,r=this.relation(a,b),p=this.socialPosition(a),q=this.socialPosition(b);if(!r||c.conversation||!p||!q||Math.hypot(p.x-q.x,p.z-q.z)>1.8||!clear(p,q,0)||this.age-r.last<65)return false;
+    if(!this.socialComfort(a)||!this.socialComfort(b)||Math.max(this.socialNeed(a),this.socialNeed(b))<.38)return false;
+    const actorA=this.socialActor(a),actorB=this.socialActor(b);if([actorA,actorB].some(x=>x===this?!!this.task:!!(x.activity||x.path.length)))return false;
+    const scarce=this.farm.meals+this.farm.produce<3,conflict=scarce&&this.random()<.45;
+    const name=id=>id==="nia"?"NIA":this.socialActor(id).name;
+    let lines=conflict?["Me preocupa que se esté agotando la comida.","No estoy de acuerdo con gastar más ahora. Deberíamos producir antes de repartir.","Está bien. Prefiero que lo resolvamos trabajando."]:this.farm.meals>5?["Tenemos comida suficiente. ¿Qué hacemos con nuestro tiempo?","Podríamos avanzar en un proyecto o descansar un rato.","Me gusta que podamos elegir."]:["Hola, "+name(b)+". ¿Cómo va tu día?","Estoy intentando organizar mis actividades sin agotarme.","Podemos ayudarnos cuando lo necesitemos."];
+    c.conversation={actors:[a,b],lines,index:0,next:this.age+3,until:this.age+9,conflict};
+    r.last=this.age;r.meetings++;this.saySocial(a,lines[0]);return true;
+  }
+  finishConversation(){
+    const c=this.community,v=c.conversation;if(!v)return;const [a,b]=v.actors,r=this.relation(a,b);
+    if(v.conflict){r.conflicts++;c.conflicts++;r.trust=clamp(r.trust-.035,0,1);r.affinity=clamp(r.affinity-.04,0,1);}
+    else{r.trust=clamp(r.trust+.04,0,1);r.affinity=clamp(r.affinity+.035,0,1);}
+    for(const id of v.actors){const p=this.socialActor(id);if(id==="nia")this.social=clamp(this.social-.35,0,1);else p.socialNeed=clamp(p.socialNeed-.35,0,1);}
+    this.emit("meeting",{description:v.actors.join(" y ")+(v.conflict?" discutieron sobre recursos escasos":" conversaron y reforzaron su relación")});c.conversation=null;
+  }
+  transferMeal(from,to){
+    const a=this.socialActor(from),b=this.socialActor(to);if(!a||!b||a===this||b===this||a.privateFood<1||b.privateFood>=2||Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)>1.8||!clear(a.position,b.position,0))return false;
+    a.privateFood--;b.privateFood++;this.community.exchanges++;const r=this.relation(from,to);r.trust=clamp(r.trust+.05,0,1);this.saySocial(from,"Te guardé una ración.");this.emit("meeting",{description:a.name+" compartió una ración con "+b.name});return true;
+  }
+  communityContribution(id,projectId,site){
+    const def=communityProjects.find(p=>p.id===projectId),p=this.community.projects.find(p=>p.id===projectId),step=def?.steps[p?.stage];if(!step||step.actor!==id||step.site!==site)return false;
+    const a=this.socialActor(id),loc=places.find(p=>p.id===site);if(!a||Math.hypot(a.position.x-loc.x,a.position.z-loc.z)>.8||!this.socialComfort(id))return false;
+    if(site==="taller")this.community.parts++;
+    if(p.stage===def.steps.length-1){if(this.community.parts<def.cost)return false;this.community.parts-=def.cost;}
+    p.contributions.push(id);p.stage++;p.done=p.stage===def.steps.length;this.emit("milestone",{description:(id==="nia"?"NIA":a.name)+": "+step.verb+" · "+def.name+(p.done?" · terminado":"")});return true;
+  }
+  communityChoice(id){
+    if(!this.communityEnabled||!this.socialComfort(id))return null;
+    for(const p of this.community.projects){const def=communityProjects.find(x=>x.id===p.id),step=def.steps[p.stage];if(step?.actor===id&&(p.stage!==def.steps.length-1||this.community.parts>=def.cost||step.site==="taller"))return {project:p.id,site:step.site,verb:step.verb};}
+    return null;
+  }
+  doHobby(id,key){const h=this.community.hobbies[id];if(!h||!Object.hasOwn(h,key))return false;h[key]=clamp(h[key]+.025,.1,.95);this.community.activities[id]++;if(id==="nia")this.needs.boredom=clamp(this.needs.boredom-.4,0,1);else this.socialActor(id).socialNeed=clamp(this.socialActor(id).socialNeed-.08,0,1);this.emit("reflection",{description:id+" disfrutó de "+({music:"música",study:"lectura",garden:"jardinería"})[key]});return true;}
+  tickCommunity(dt){
+    const c=this.community;for(const p of this.residents)p.socialNeed=clamp(p.socialNeed+dt*.0016,0,1);
+    if(c.conversation){const v=c.conversation;if(v.actors.some(id=>!this.socialComfort(id))){c.conversation=null;return;}if(this.age>=v.next&&v.index<v.lines.length-1){v.index++;this.saySocial(v.actors[v.index%2],v.lines[v.index]);v.next=this.age+3;}if(this.age>=v.until)this.finishConversation();return;}
+    if(this.age-c.lastSocialCheck<1)return;c.lastSocialCheck=this.age;
+    for(const [a,b] of [["luma","teo"],["nia","luma"],["nia","teo"]])if(this.beginConversation(a,b))break;
+    for(const a of this.residents){const b=this.residents.find(p=>p!==a);if(a.privateFood&&b.hunger>.55&&this.relation(a.id,b.id).trust>.52)this.transferMeal(a.id,b.id);}
+  }
+  communityReply(){return this.community.projects.map(p=>communityProjects.find(x=>x.id===p.id).name+": "+p.stage+"/3"+(p.done?" terminado":"")).join(". ")+". "+this.community.exchanges+" intercambios de comida.";}
+  socialReply(){return Object.entries(this.community.relations).map(([k,v])=>k.replace(":"," y ")+": confianza "+Math.round(v.trust*100)+"%, afinidad "+Math.round(v.affinity*100)+"%, "+v.meetings+" conversaciones y "+v.conflicts+" desacuerdos").join(". ")+". "+(this.community.dialogue.at(-1)?.text||"Todavía no hemos hablado.");}
   residentFarmChoice(person){
     const f=this.farm;
     if(person.hunger>.55&&this.farmAction("meal"))return "meal";
-    if(person.fatigue>.60)return "bunk";
+    if(person.fatigue>.60)return this.communityEnabled?person.home:"bunk";
     if(person.energy<.50)return "seat";
+    if(this.communityEnabled&&person.privateFood&&person.hunger>.5){person.privateFood--;person.hunger=clamp(person.hunger-.74,0,1);person.foodEaten++;f.eaten++;return null;}
     if(f.meals<4&&this.farmAction("kitchen"))return "kitchen";
     if(f.seeds<2&&f.plots.some(p=>p.stage==="empty"))return "seeds";
     const available=f.plots.filter(p=>this.farmAction(p.id)&&(!this.residents.some(other=>other!==person&&other.activity===p.id))&&this.task?.object?.id!==p.id);
@@ -306,18 +375,28 @@
     for(const person of this.residents){
       if(this.farmEnabled){
         person.hunger=clamp(person.hunger+dt*.0014,0,1);person.fatigue=clamp(person.fatigue+dt*.0009,0,1);person.thirst=clamp(person.thirst+dt*.0015,0,1);
+        if(this.communityEnabled&&this.community.conversation?.actors.includes(person.id))continue;
         if(!person.path.length&&person.activity&&this.age>=person.actionUntil){
-          if(person.activity==="drink"){person.thirst=clamp(person.thirst-.75,0,1);}
+          if(person.activity===person.home){person.fatigue=clamp(person.fatigue-.85,0,1);person.energy=clamp(person.energy+.7,0,1);}
+          else if(person.activity==="community"){if(person.communityTask)this.communityContribution(person.id,person.communityTask.project,person.goal);person.communityTask=null;}
+          else if(person.activity==="hobby"){this.doHobby(person.id,person.hobby);person.hobby=null;}
+          else if(person.activity==="drink"){person.thirst=clamp(person.thirst-.75,0,1);}
           else if(person.farmVerb===this.farmAction(person.activity))this.farmUse(person.activity,person);
           person.activity=null;person.farmVerb=null;person.next=this.age+2;
         }
       }
-      if(person.path.length){const p=person.path[0],dx=p.x-person.position.x,dz=p.z-person.position.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.66);if(d>0){person.position.x+=dx/d*move;person.position.z+=dz/d*move;}person.energy=clamp(person.energy-dt*.007,0,1);if(d<=move+.001){person.position={...p};person.path.shift();if(!person.path.length){person.visits[person.goal]=(person.visits[person.goal]||0)+1;person.next=this.age+12;if(person.activity)person.actionUntil=this.age+(objects.find(o=>o.id===person.activity)?.duration||3);}}}
+      if(person.path.length){const p=person.path[0],dx=p.x-person.position.x,dz=p.z-person.position.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.66);if(d>0){person.position.x+=dx/d*move;person.position.z+=dz/d*move;}person.energy=clamp(person.energy-dt*.007,0,1);if(d<=move+.001){person.position={...p};person.path.shift();if(!person.path.length){person.visits[person.goal]=(person.visits[person.goal]||0)+1;person.next=this.age+12;if(person.activity)person.actionUntil=this.age+(person.activity===person.home?22:person.activity==="community"?7:person.activity==="hobby"?12:objects.find(o=>o.id===person.activity)?.duration||3);}}}
       else{person.energy=clamp(person.energy+dt*.018,0,1);if(this.age>=person.next&&!person.activity){const farmId=this.farmEnabled?(person.thirst>.68?"drink":this.residentFarmChoice(person)):null;
-      if(farmId){const o=objects.find(o=>o.id===(farmId==="drink"?"water":farmId)),loc=places.find(p=>p.id===o.place),path=route(person.position,loc);if(path){person.activity=farmId;person.farmVerb=this.farmAction(farmId);person.goal=loc.id;person.path=path;person.actionUntil=this.age+o.duration;person.next=this.age+2;continue;}}
+      if(farmId){const o=objects.find(o=>o.id===(farmId==="drink"?"water":farmId)),loc=places.find(p=>p.id===(farmId===person.home?person.home:o?.place)),path=loc&&route(person.position,loc);if(path){person.activity=farmId;person.farmVerb=this.farmAction(farmId);person.goal=loc.id;person.path=path;person.actionUntil=this.age+(o?.duration||22);person.next=this.age+2;continue;}}
+      if(this.communityEnabled&&this.socialComfort(person.id)){
+        const job=this.communityChoice(person.id);
+        if(job){const loc=places.find(p=>p.id===job.site),path=route(person.position,loc);if(path){person.activity="community";person.communityTask=job;person.goal=loc.id;person.path=path;person.next=this.age+2;person.actionUntil=this.age+7;continue;}}
+        if(person.socialNeed>.60){const other=this.residents.find(x=>x!==person&&!x.activity&&!x.path.length),target=other?.position||(!this.task?this.position:null);if(target&&Math.hypot(target.x-person.position.x,target.z-person.position.z)>1.5){const loc=places.find(p=>Math.hypot(p.x-target.x,p.z-target.z)<1.2);if(loc){person.goal=loc.id;person.path=route(person.position,loc)||[];person.next=this.age+10;continue;}}}
+        if(this.random()<.65){const hobby=Object.entries(this.community.hobbies[person.id]).sort((a,b)=>b[1]-a[1])[0][0],loc=places.find(p=>p.id===({music:"club",study:"biblioteca",garden:"huerto"})[hobby]);person.hobby=hobby;person.activity="hobby";person.goal=loc.id;person.path=route(person.position,loc)||[];person.actionUntil=this.age+12;person.next=this.age+2;continue;}
+      }
       const ids=person.id==="luma"?["biblioteca","laboratorio","observatorio","jardin","centro"]:["taller","huerto","plaza","centro","descanso"];const options=person.energy<.45?["descanso"]:ids;const loc=places.filter(p=>options.includes(p.id)&&Math.hypot(p.x-person.position.x,p.z-person.position.z)>.2).sort((a,b)=>(person.visits[a.id]||0)-(person.visits[b.id]||0)||a.id.localeCompare(b.id))[0];if(loc){person.goal=loc.id;person.path=route(person.position,loc)||[];}person.next=this.age+10;}}
       const distance=Math.hypot(person.position.x-this.position.x,person.position.z-this.position.z);
-      if(distance<1.5&&clear(this.position,person.position,0)&&this.age-person.lastMeeting>55){person.lastMeeting=this.age;person.meetings++;const positive=this.energy>.4;person.trust=clamp(person.trust+(positive?.035:-.015),0,1);this.traits.cooperation=clamp(this.traits.cooperation+(positive?.012:-.007),.1,.95);this.social=clamp(this.social-.12,0,1);this.emit("meeting",{description:"Me encontré con "+person.name+(positive?"; compartimos un momento.":"; preferí descansar.")});}
+      if(!this.communityEnabled&&distance<1.5&&clear(this.position,person.position,0)&&this.age-person.lastMeeting>55){person.lastMeeting=this.age;person.meetings++;const positive=this.energy>.4;person.trust=clamp(person.trust+(positive?.035:-.015),0,1);this.traits.cooperation=clamp(this.traits.cooperation+(positive?.012:-.007),.1,.95);this.social=clamp(this.social-.12,0,1);this.emit("meeting",{description:"Me encontré con "+person.name+(positive?"; compartimos un momento.":"; preferí descansar.")});}
     }
     if(this.age-this.lastSense>=.5){this.lastSense=this.age;this.visible=[];for(const o of objects){const p=places.find(p=>p.id===o.place),dx=p.x-this.position.x,dz=p.z-this.position.z,d=Math.hypot(dx,dz);if(d<=5&&(d<.4||Math.abs(angleDelta(Math.atan2(dx,dz),this.yaw))<1.15)&&clear(this.position,p,0)){this.visible.push(o.id);const m=this.percepts[o.id]||{seen:0,lastSeen:0};m.seen++;m.lastSeen=this.age;this.percepts[o.id]=m;}}}
     if(this.age>=this.nextIncident&&this.incidents.filter(i=>i.status==="open").length<2){
@@ -471,6 +550,11 @@
       let score=o.id==="meal"?(this.needs.hunger>.42?.65+2.0*this.needs.hunger:0):o.id==="bunk"?(this.needs.fatigue>.40?.5+1.8*this.needs.fatigue:0):o.id==="seat"?(this.energy<.58?.65+1.4*(1-this.energy):0):o.id==="kitchen"?(f.meals<6?.95+.6*this.needs.hunger:0):o.id==="seeds"?.9:(stock<18||action!=="Sembrar")?1.0+(action==="Cosechar"?.5:0)+(stock<5?.65:0):0;
       if(score>0)add("farm:"+o.id+":"+action,action+" · "+o.name,"Necesidades, recursos y estado real de la granja",score-.025*Math.hypot(p.x-this.position.x,p.z-this.position.z),[...r,{kind:"interact",object:o.id}]);
     }
+    if(this.communityEnabled&&move&&this.socialComfort("nia")){
+      const job=this.communityChoice("nia");if(job){const loc=places.find(p=>p.id===job.site);add("community:"+job.project,job.verb+" · "+communityProjects.find(p=>p.id===job.project).name,"Contribuir a un proyecto de todos",1.85-.018*Math.hypot(loc.x-this.position.x,loc.z-this.position.z),[{kind:move,target:loc.id}]);}
+      if(this.needs.boredom>.45){const key=Object.entries(this.community.hobbies.nia).sort((a,b)=>b[1]-a[1])[0][0];add("hobby:"+key,"Disfrutar de una afición","Tiempo libre y preferencias personales",.75+this.needs.boredom*.6,[{kind:move,target:({music:"club",study:"biblioteca",garden:"huerto"})[key]}]);}
+      if(this.social>.65){for(const p of this.residents){if(p.activity||p.path.length)continue;const loc=places.find(x=>Math.hypot(x.x-p.position.x,x.z-p.position.z)<1);if(loc&&Math.hypot(loc.x-this.position.x,loc.z-this.position.z)>1.3)add("meet:"+p.id,"Buscar a "+p.name,"Necesito compañía",.8+this.social*.65,[{kind:move,target:loc.id}]);}}
+    }
     // An experiment is generated by combining reachable places with previous outcomes.
     const known=places.filter(p=>(this.siteMemory[p.id]?.observations||0)>0);
     if(!settled&&move&&available("observe")&&this.energy>.55){
@@ -562,6 +646,6 @@
  }
  function pageText(text,limit=150){const words=String(text||"").trim().split(/\s+/).filter(Boolean),out=[];let page="";for(let word of words){while(word.length>limit){if(page){out.push(page);page="";}out.push(word.slice(0,limit));word=word.slice(limit);}if(!word)continue;if(page&&page.length+word.length+1>limit){out.push(page);page="";}page+=(page?" ":"")+word;}if(page)out.push(page);return out;}
  function smooth(current,target,dt,k=9){return current+(target-current)*(1-Math.exp(-k*Math.max(0,dt)));}
- const api={World,intent,mention,places,objects,farmPlaces,farmObjects,projects,obstacles,route,clear,BOUNDS,labels,pageText,smooth,GAIT,angleDelta};
+ const api={World,intent,mention,places,objects,farmPlaces,farmObjects,socialPlaces,communityProjects,projects,obstacles,route,clear,BOUNDS,labels,pageText,smooth,GAIT,angleDelta};
  if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.NpcIntWorld=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
