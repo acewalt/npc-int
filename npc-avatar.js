@@ -13,7 +13,7 @@
   let THREE, FBXLoader, OrbitControls, renderer, scene, camera, controls, mixer, body, model, head, clips=[], current=null, generation=0, automatic=true, paused=false, timer=0, latest="", speechUntil=0, waitingUntil=0, autoState="idle", rigHeight=1.8, resizeObserver;
   const api={get clips(){return clips.slice()},get current(){return current?.getClip().name||null},get automatic(){return automatic},preview:name=>preview(clips.find(c=>c.name===name)),setAuto,load:file=>load(file,true)};
   window.NpcIntAvatar=api;
-  window.NpcIntEmbodiedWorld={snapshot:()=>world.snapshot(),history:()=>world.history.slice(),request:kind=>requestAction({kind}),describe:()=>world.describe()};
+  window.NpcIntEmbodiedWorld={snapshot:()=>world.snapshot(),history:()=>world.history.slice(),request:kind=>requestAction({kind}),describe:()=>world.describe(),decision:()=>world.lastDecision,encounter:()=>world.lastEncounter};
   // Avoid the terminal's global click-to-focus handler stealing viewport controls.
   host.addEventListener("click",e=>e.stopPropagation());
   function setStatus(s){status.textContent=s}
@@ -107,6 +107,7 @@
     if(!body||!mixer||!automatic)return {ok:false,reply:"Mi cuerpo aún no está disponible o está en modo de previsualización. Activa Auto para que pueda moverme."};
     const kind=intent.kind, clip=kind==="walk"||kind==="run"?locomotionClip(kind):kind==="rest"?policy.choose(clips,"idle"):policy.chooseExact(clips,kind);
     if(!clip)return {ok:false,reply:"No tengo una animación compatible para esa acción."};
+    if(!world.consider(kind,{drives:brain.drives}).accepted)return {ok:false,reply:"Ahora prefiero continuar con mi actividad."};
     if(!world.start(kind,"user",intent.target))return {ok:false,reply:"No puedo ejecutar esa acción aquí."};
     if(kind==="jump")world.task.duration=Math.max(.1,clip.duration);
     worldKind="";waitingUntil=0;return {ok:true,reply:({walk:"Voy a caminar por el entorno.",run:"Voy a correr hasta otro punto.",jump:"Voy a saltar.",dance:"Voy a bailar un momento.",rest:"Voy a detenerme y descansar."})[kind]};
@@ -114,7 +115,9 @@
   function advanceWorld(dt,now){
     const before={...world.position}, busy=now<waitingUntil||now<speechUntil;
     let drives={};try{drives=brain.drives||{}}catch{}
-    const snap=world.step(dt,{busy,autonomous:worldOn,drives});
+    const available=["rest","observe",...["walk","run"].filter(k=>locomotionClip(k)),...["dance","jump"].filter(k=>policy.chooseExact(clips,k))];
+    const snap=world.step(dt,{busy,autonomous:worldOn,drives,available});
+    if(world.task?.kind==="jump"&&world.task.elapsed===0){const clip=policy.chooseExact(clips,"jump");if(clip)world.task.duration=Math.max(.1,clip.duration);}
     const deltaX=snap.position.x-before.x,deltaZ=snap.position.z-before.z;
     body.position.x=snap.position.x;body.position.z=snap.position.z;
     if(Math.hypot(deltaX,deltaZ)>1e-6){
@@ -129,7 +132,8 @@
     for(const e of world.drain()){if(e.type==="complete"){try{brain.remember("world",e.description,.44);}catch{} } }
     $("[data-goal]").textContent=snap.goal;
     $("[data-world-status]").textContent=(task?W.labels[task.kind]:busy?"En conversación":"En reposo")+" · "+Math.floor(snap.age)+" s de vida";
-    $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · lugares "+Object.keys(snap.visits).length+"/"+W.places.length;
+    $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares "+Object.keys(snap.visits).length+"/"+W.places.length;
+    const encounter=snap.encounter;if(encounter&&!encounter.accepted&&snap.age-encounter.age<5)$("[data-world-status]").textContent+=" · Prefiere seguir con su actividad";
   }
   function frameBody(){
     if(!body)return;
@@ -259,14 +263,14 @@
     pages=W.pageText(latest,125);pageIndex=0;const now=performance.now();speechUntil=now+pages.reduce((sum,p)=>sum+Math.max(3200,p.length*55),0)+900;
     waitingUntil=0;showPage(now);bubble.hidden=!body;
     let mood="";try{mood=typeof brain!=="undefined"?brain.moodLabel():""}catch{}
-    if(world.task?.source!=="user")state(policy.classify(latest,mood));
+    if(!world.task)state(policy.classify(latest,mood));
     clearTimeout(timer);
     timer=setTimeout(()=>{bubble.hidden=true;if(automatic&&!world.task)state("idle")},speechUntil-performance.now());
   }
   function handleLine(line){
     if(!(line instanceof HTMLElement)||!line.classList.contains("line"))return;
     if(line.classList.contains("user")){
-      waitingUntil=performance.now()+30000;speechUntil=0;clearTimeout(timer);bubble.hidden=true;if(world.task?.source!=="user")state("listening");
+      waitingUntil=performance.now()+30000;speechUntil=0;clearTimeout(timer);bubble.hidden=true;if(!world.task)state("listening");
     }else if(line.classList.contains("npc")||line.classList.contains("initiative")){
       const clone=line.cloneNode(true);clone.querySelector(".prefix")?.remove();say(clone.textContent);
     }
@@ -297,7 +301,14 @@
     command=function(raw){const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();worldKind="";speechUntil=0;waitingUntil=0;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=0;frameBody();state("idle");}}return result;};
     const originalSend=send;
     send=function(text){
-      const intent=W.intent(text);if(!intent)return originalSend(text);
+      if(String(text).trim().startsWith("/")||!String(text).trim())return originalSend(text);
+      const intent=W.intent(text);
+      if(!intent||intent.query){
+        const affinity=brain.relationshipModel?.trust??brain.relation?.trust??0;
+        const decision=world.consider("talk",{drives:brain.drives,affinity,query:!!intent?.query});
+        if(!decision.accepted){markHumanActivity();print("user",brain.relation.name+">",text);try{brain.remember("world-interaction",String(text)+" (no respondí; "+decision.reason+")",.35);}catch{}return null;}
+      }
+      if(!intent)return originalSend(text);
       try{markHumanActivity();print("user",brain.relation.name+">",text);
         const reply=intent.query?world.describe():requestAction(intent).reply;
         brain.remember("world-interaction",String(text)+" → "+reply,.48);
@@ -305,6 +316,11 @@
       }catch(e){print("error","WORLD>",String(e.message||e));}
     };
   }
+  const previousPrint=print;
+  print=function(kind,prefix,text){
+    if(kind==="initiative"&&world.task&&world.commitment()>.48&&!/peligro|amenaza|auxilio/i.test(String(text)))return;
+    return previousPrint(kind,prefix,text);
+  };
   fillList();
   // The canonical NIA body is served by GitHub Pages, not selected by each user.
   async function loadDefault(){

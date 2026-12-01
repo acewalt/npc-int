@@ -20,8 +20,8 @@
  }
  class World{
   constructor(random=Math.random){this.random=random;this.reset();}
-  reset(){this.age=0;this.position={x:0,z:0};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];}
-  snapshot(){return {age:this.age,position:{...this.position},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.goal,activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last};}
+  reset(){this.age=0;this.position={x:0,z:0};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];}
+  snapshot(){return {age:this.age,position:{...this.position},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.goal,activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
   emit(type,data){this.events.push({type,age:this.age,...data});}
   drain(){return this.events.splice(0);}
   pickTarget(id){if(id)return places.find(p=>p.id===id);
@@ -31,7 +31,7 @@
     if(this.task)this.emit("interrupted",{kind:this.task.kind,source:this.task.source});
     const target=kind==="walk"||kind==="run"?this.pickTarget(targetId):null;
     if((kind==="walk"||kind==="run")&&!target)return false;
-    this.task={kind,source,target,elapsed:0,duration:{jump:2,dance:6,rest:7,observe:4}[kind]||0};
+    this.task={kind,source,target,elapsed:0,initialEnergy:this.energy,duration:{jump:2,dance:6,rest:7,observe:4}[kind]||0};
     this.goal=target?"Llegar a "+target.label:({jump:"Probar un salto",dance:"Moverme al ritmo",rest:"Recuperar energía",observe:"Examinar el entorno"})[kind];
     this.emit("start",{kind,source,target:target?.label||null});return true;
   }
@@ -39,12 +39,14 @@
     this.last=t.target?"Llegué a "+t.target.label:({jump:"Terminé un salto",dance:"Terminé de bailar",rest:"Terminé de descansar",observe:"Observé el entorno"})[t.kind];
     this.history.push({age:this.age,kind:t.kind,source:t.source,target:t.target?.id||null});if(this.history.length>80)this.history.shift();
     this.emit("complete",{kind:t.kind,source:t.source,target:t.target?.label||null,description:this.last});
-    this.task=null;this.next=this.age+1.2+this.random()*2.3;}
+    const reward=t.target?1/(this.visits[t.target.id]||1):t.kind==="rest"?clamp((this.energy-t.initialEnergy)*4,0,1):t.kind==="observe"?.65:.55;
+    this.preferences[t.kind]=clamp(this.preferences[t.kind]*.84+reward*.16,.12,.95);
+    this.recent.push(t.kind);if(this.recent.length>5)this.recent.shift();
+    this.task=null;this.goal="Elegir mi próxima actividad";this.next=this.age+.5+this.random()*1.3;}
   step(dt,context={}){
     dt=clamp(Number(dt)||0,0,.25);if(!dt)return this.snapshot();
-    this.age+=dt;this.curiosity=clamp(this.curiosity+dt*.007,0,1);
+    this.age+=dt;this.curiosity=clamp(this.curiosity+dt*.007,0,1);this.social=clamp(this.social+dt*.003,0,1);
     if(this.task){const t=this.task;
-      if(context.busy&&t.source==="auto"){this.emit("interrupted",{kind:t.kind,source:t.source});this.task=null;this.next=this.age+1;return this.snapshot();}
       t.elapsed+=dt;
       if(t.target){
         const dx=t.target.x-this.position.x,dz=t.target.z-this.position.z,d=Math.hypot(dx,dz),speed=t.kind==="run"?1.65:.82,move=Math.min(d,speed*dt);
@@ -57,15 +59,46 @@
       }
     }else{
       this.energy=clamp(this.energy+dt*.008,0,1);
-      if(!context.busy&&context.autonomous!==false&&this.age>=this.next){
-        const d=context.drives||{},risk=Number(d.amenaza)||0;
-        const explore=.28+this.curiosity*.42+(Number(d.curiosidad)||0)*.18+(Number(d.autonomia)||0)*.1;
-        const rest=(1-this.energy)*1.35+(Number(d.fatiga)||0)*.3+risk*.45;
-        const observe=.25+(Number(d.proposito)||0)*.30;
-        this.start(rest>Math.max(explore,observe)?"rest":explore>observe?"walk":"observe","auto");
+      if(context.autonomous!==false&&this.age>=this.next){
+        const candidates=this.rank(context);
+        if(candidates.length){const best=candidates[0];this.lastDecision={kind:best.kind,score:best.score,reason:best.reason,age:this.age};this.start(best.kind,"auto");}
       }
     }
     return this.snapshot();
+  }
+  rank(context={}){
+    const d=context.drives||{},v=k=>clamp(Number(d[k])||0,0,1),risk=v("amenaza");
+    const energy=this.energy, novelty=places.filter(p=>!this.visits[p.id]).length/places.length;
+    const scores=[
+      ["walk",.30+.35*this.curiosity+.18*novelty+.10*v("curiosidad"),"explorar lugares"],
+      ["rest",.14+1.20*(1-energy)+.25*v("fatiga")+.45*risk,"recuperar energía"],
+      ["observe",.32+.18*this.curiosity+.14*v("proposito"),"examinar el lugar"],
+      ["dance",.25+.34*energy,"actividad recreativa"],
+      ["jump",.15+.28*energy,"experimentar con el cuerpo"],
+      ["run",.18+.35*energy+.12*novelty,"explorar con movimiento rápido"]
+    ];
+    return scores.filter(([k])=>(!context.available||context.available.includes(k))&&(k==="rest"||k==="observe"||energy>.22))
+      .map(([kind,score,reason])=>({kind,reason,score:score+.25*this.preferences[kind]-.12*this.recent.filter(k=>k===kind).length+(kind==="rest"?0:-.35*risk)+.035*this.random()}))
+      .sort((a,b)=>b.score-a.score);
+  }
+  commitment(){
+    if(!this.task)return 0;
+    const t=this.task;
+    const remaining=t.target?Math.hypot(t.target.x-this.position.x,t.target.z-this.position.z)/(t.kind==="run"?1.65:.82):Math.max(0,t.duration-t.elapsed);
+    return clamp(.35+.22*this.preferences[t.kind]+(remaining<1.5?.23:0)+(t.kind==="rest"&&this.energy<.35?.28:0),0,1);
+  }
+  consider(kind="talk",context={}){
+    const d=context.drives||{},social=clamp(Number(d.social)||0,0,1);
+    const affinity=clamp(Number(context.affinity)||0,0,1);
+    const urgency=context.query?.13:0;
+    const value=kind==="talk"?.23+.36*this.social+.14*social+.12*affinity+urgency:
+      .27+.34*this.preferences[kind]+.16*this.energy+(kind==="rest"?.40*(1-this.energy):0);
+    const commitment=this.commitment(), cooldown=this.age-this.lastSocial<1.5;
+    const accepted=context.override===true||((kind!=="talk"||!cooldown)&&value>=Math.max(.34,commitment)&&(kind==="talk"||kind==="rest"||this.energy>.22));
+    this.lastEncounter={kind,accepted,value,commitment,age:this.age,reason:accepted?"Interacción elegida":cooldown&&kind==="talk"?"Necesito un momento":"Prefiero continuar mi actividad"};
+    if(accepted&&kind==="talk"){this.lastSocial=this.age;this.social=clamp(this.social-.18,0,1);}
+    this.emit("encounter",{...this.lastEncounter});
+    return this.lastEncounter;
   }
   describe(){const s=this.snapshot();return this.task?labels[this.task.kind]+(s.target?" hacia "+s.target:"")+". Mi objetivo es "+s.goal.toLowerCase()+".": "Estoy en reposo. Mi último resultado: "+s.last.toLowerCase()+". Mi próximo objetivo es "+s.goal.toLowerCase()+".";}
  }
