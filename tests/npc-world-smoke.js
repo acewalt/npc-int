@@ -199,3 +199,12 @@ assert.ok(contrib.community.projects.every(p=>p.done));assert.equal(contrib.comm
 const debate=new W.World(()=>.1);debate.communityEnabled=true;debate.farmEnabled=true;debate.farm.meals=0;debate.farm.produce=0;debate.residents.forEach(p=>{p.position={x:0,z:0};p.socialNeed=.8;});
 assert.ok(debate.beginConversation("luma","teo"));assert.ok(debate.community.conversation.conflict);debate.finishConversation();assert.ok(debate.relation("luma","teo").trust<.5);assert.equal(debate.community.conflicts,1);
 console.log("Reserved project resources, distinct contributions and disagreement OK");
+
+const comfort=new W.World(()=>.5);comfort.farmEnabled=true;comfort.needs.hygiene=.9;comfort.needs.laundry=.8;comfort.needs.boredom=.9;
+assert.equal(W.intent("lávate las manos").object,"wash");assert.equal(W.intent("lava la ropa").object,"laundry");assert.equal(W.intent("mira la tele").object,"tv");
+assert.ok(comfort.farmUse("wash",comfort));assert.ok(comfort.needs.hygiene<.3);
+assert.ok(comfort.farmUse("laundry",comfort));assert.ok(comfort.needs.laundry<.1);
+assert.ok(comfort.farmUse("tv",comfort));assert.ok(comfort.needs.boredom<.3);
+const other=comfort.residents[0];other.hygiene=.9;assert.ok(comfort.farmUse("wash",other));assert.ok(other.hygiene<.3);
+const comfortCopy=new W.World();assert.ok(comfortCopy.restore(JSON.parse(JSON.stringify(comfort.save()))));assert.equal(comfortCopy.needs.hygiene,comfort.needs.hygiene);assert.equal(comfortCopy.residents[0].hygiene,other.hygiene);
+console.log("Hygiene, laundry, entertainment and state persistence OK");
