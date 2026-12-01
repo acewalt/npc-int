@@ -6,13 +6,13 @@ for(const neuralEnabled of [false,true]){
  for(let i=0;i<140;i++)w.step(.1,context);
  assert.ok(w.history.some(e=>e.kind==="walk"));
  assert.ok(Object.keys(w.visits).length>0);
- assert.ok(Math.abs(w.position.x)<=3&&Math.abs(w.position.z)<=3);
+ assert.ok(Math.abs(w.position.x)<=W.BOUNDS&&Math.abs(w.position.z)<=W.BOUNDS);
  assert.equal(w.start("jump","user"),true);
  for(let i=0;i<25;i++)w.step(.1,{...context,busy:true});
  assert.ok(w.history.some(e=>e.kind==="jump"&&e.source==="user"));
  w.start("walk","auto");w.step(.1,{busy:true});assert.equal(w.task.kind,"walk");
  const before=w.visits.observatorio||0;w.start("run","user","observatorio");
- for(let i=0;i<60;i++)w.step(.1,{busy:true});
+ for(let i=0;i<220&&w.task?.kind==="run";i++)w.step(.1,{busy:true,autonomous:false});
  assert.equal(w.visits.observatorio,before+1);
  assert.ok(w.energy>=0&&w.energy<=1);
 }
@@ -91,3 +91,19 @@ for(const neuralEnabled of [false,true]){
  copy.reset();assert.equal(copy.age,0);assert.equal(copy.history.length,0);
 }
 console.log("In-place locomotion, arrival, calibration and life restore OK");
+
+for(const a of W.places)for(const b of W.places){const route=W.route(a,b);assert.ok(route);let last=a;for(const p of route){assert.ok(W.clear(last,p));last=p;}}
+for(const neuralEnabled of [false,true]){
+ const w=new W.World(()=>.2),ctx={autonomous:true,available:["walk","run","rest","observe","interact","dance","jump"],neuralEnabled};
+ w.needs.thirst=1;assert.ok(w.requestObject("water"));
+ for(let i=0;i<400&&w.activeGoal;i++)w.step(.1,ctx);
+ assert.equal(w.objectMemory.water.uses,1);assert.ok(w.needs.thirst<.6);
+ assert.equal(w.start("interact","user",null,false,"book"),false);
+ const prev=w.position.x;w.acknowledge("hola",{override:true});w.step(.1,{...ctx,attentive:true});assert.equal(w.position.x,prev);
+ for(let i=0;i<15000;i++){w.step(.1,ctx);w.drain();}
+ assert.ok(Object.keys(w.objectMemory).length>=3);
+ assert.ok(w.journal.length<=100);assert.ok(w.inventory.notes>0);
+ assert.ok(W.clear(w.position,w.position));assert.ok(w.needs.thirst>=0&&w.needs.thirst<=1);
+ const copy=new W.World();assert.ok(copy.restore(JSON.parse(JSON.stringify(w.save()))));assert.equal(copy.inventory.notes,w.inventory.notes);assert.equal(copy.objectMemory.water.uses,w.objectMemory.water.uses);
+}
+console.log("Expanded world, collision-free routes, functional objects, needs, attention and persistence OK");
