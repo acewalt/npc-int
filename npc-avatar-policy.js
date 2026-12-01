@@ -10,6 +10,7 @@
     happy:["Sitting_Clap","Happy_Idle","Happy_Idle_(1)"],
     sad:["Sad_Idle"], angry:["Angry_Gesture","Yelling"],
     sit:["Sitting","Sitting_floor_Idle","Sitting_Angry","Angry_Gesture_sit","Sitting_Clap"],
+    floorSit:["Sitting_floor_Idle"],
     stand:["Sit_To_Stand"], dance:["Dancing","Salsa_Dancing","Breakdance_Footwork_1"],
     walk:["Walking","Walking_(2)","Walking_(3)","Walking_with_style","Catwalk_Walking","Holding_Walk","Orc_Walk","Zombie_Walk","Wheelbarrow_Walk"],
     run:["Fast_Run","Run","Run_Forward","Running","Running_Backward","Injured_Run"],
