@@ -126,11 +126,12 @@
     if(!target)this.speed=0;
     this.task={kind,source,target,path,object,farmAction:object?.farm?this.farmAction(object.id):null,planned,elapsed:0,initialEnergy:this.energy,duration:object?.duration||({jump:2,dance:6,rest:7,observe:4}[kind]||0)};
     this.goal=object?"Usar "+object.name:target?"Llegar a "+target.label:({jump:"Probar un salto",dance:"Moverme al ritmo",rest:"Recuperar energía",observe:"Examinar el entorno"})[kind];
+    if(kind==="observe"&&this.communityEnabled&&this.activeGoal?.key.startsWith("community:"))this.task.duration=7;if(kind==="observe"&&this.communityEnabled&&this.activeGoal?.key.startsWith("hobby:"))this.task.duration=12;
     this.emit("start",{kind,source,target:target?.label||null});return true;
   }
   complete(){const t=this.task;if(!t)return;if(t.target)this.visits[t.target.id]=(this.visits[t.target.id]||0)+1;
-    if(this.communityEnabled&&t.target&&this.activeGoal?.key.startsWith("community:"))this.communityContribution("nia",this.activeGoal.key.split(":")[1],t.target.id);
-    if(this.communityEnabled&&t.target&&this.activeGoal?.key.startsWith("hobby:"))this.doHobby("nia",this.activeGoal.key.split(":")[1]);
+    if(this.communityEnabled&&t.kind==="observe"&&this.activeGoal?.key.startsWith("community:")){const job=this.communityChoice("nia");if(!job||job.project!==this.activeGoal.key.split(":")[1]||!this.communityContribution("nia",job.project,job.site)){this.finishGoal("failed","No se pudo completar la contribución");this.task=null;this.speed=0;this.next=this.age+1;return;}}
+    if(this.communityEnabled&&t.kind==="observe"&&this.activeGoal?.key.startsWith("hobby:"))this.doHobby("nia",this.activeGoal.key.split(":")[1]);
     if(t.object){if(this.farmEnabled&&t.object.id==="bed")this.needs.fatigue=clamp(this.needs.fatigue-.75,0,1);if(this.farmEnabled&&t.object.id==="bench")this.needs.fatigue=clamp(this.needs.fatigue-.28,0,1);if(t.object.farm&&(!this.farmAction(t.object.id)||t.farmAction!==this.farmAction(t.object.id)||!this.farmUse(t.object.id,this))){this.last="No pude usar "+t.object.name+": recursos o estado cambiaron";this.emit("complete",{kind:t.kind,source:t.source,description:this.last});if(this.activeGoal)this.finishGoal("failed",this.last);this.task=null;this.speed=0;this.next=this.age+.5;return;}this.useObject(t.object);this.advanceProject(t.object.id);}
     this.last=t.object?"Utilicé "+t.object.name:t.target?"Llegué a "+t.target.label:({jump:"Terminé un salto",dance:"Terminé de bailar",rest:"Terminé de descansar",observe:"Observé el entorno"})[t.kind];
     this.history.push({age:this.age,kind:t.kind,source:t.source,target:t.target?.id||null,object:t.object?.id||null});if(this.history.length>80)this.history.shift();
@@ -328,7 +329,7 @@
     const c=this.community,v=c.conversation;if(!v)return;const [a,b]=v.actors,r=this.relation(a,b);
     if(v.conflict){r.conflicts++;c.conflicts++;r.trust=clamp(r.trust-.035,0,1);r.affinity=clamp(r.affinity-.04,0,1);}
     else{r.trust=clamp(r.trust+.04,0,1);r.affinity=clamp(r.affinity+.035,0,1);}
-    for(const id of v.actors){const p=this.socialActor(id);if(id==="nia")this.social=clamp(this.social-.35,0,1);else p.socialNeed=clamp(p.socialNeed-.35,0,1);}
+    for(const id of v.actors){const p=this.socialActor(id);if(id==="nia")this.social=clamp(this.social-.35,0,1);else{p.socialNeed=clamp(p.socialNeed-.35,0,1);if(v.actors.includes("nia")){p.trust=r.trust;p.meetings++;p.lastMeeting=this.age;}}}
     this.emit("meeting",{description:v.actors.join(" y ")+(v.conflict?" discutieron sobre recursos escasos":" conversaron y reforzaron su relación")});c.conversation=null;
   }
   transferMeal(from,to){
@@ -338,8 +339,8 @@
   communityContribution(id,projectId,site){
     const def=communityProjects.find(p=>p.id===projectId),p=this.community.projects.find(p=>p.id===projectId),step=def?.steps[p?.stage];if(!step||step.actor!==id||step.site!==site)return false;
     const a=this.socialActor(id),loc=places.find(p=>p.id===site);if(!a||Math.hypot(a.position.x-loc.x,a.position.z-loc.z)>.8||!this.socialComfort(id))return false;
-    if(site==="taller")this.community.parts++;
-    if(p.stage===def.steps.length-1){if(this.community.parts<def.cost)return false;this.community.parts-=def.cost;}
+    const produced=site==="taller"?1:0;if(p.stage===def.steps.length-1&&this.community.parts+produced<def.cost)return false;this.community.parts+=produced;
+    if(p.stage===def.steps.length-1)this.community.parts-=def.cost;
     p.contributions.push(id);p.stage++;p.done=p.stage===def.steps.length;this.emit("milestone",{description:(id==="nia"?"NIA":a.name)+": "+step.verb+" · "+def.name+(p.done?" · terminado":"")});return true;
   }
   communityChoice(id){
@@ -359,10 +360,10 @@
   socialReply(){return Object.entries(this.community.relations).map(([k,v])=>k.replace(":"," y ")+": confianza "+Math.round(v.trust*100)+"%, afinidad "+Math.round(v.affinity*100)+"%, "+v.meetings+" conversaciones y "+v.conflicts+" desacuerdos").join(". ")+". "+(this.community.dialogue.at(-1)?.text||"Todavía no hemos hablado.");}
   residentFarmChoice(person){
     const f=this.farm;
+    if(this.communityEnabled&&person.privateFood&&person.hunger>.5){person.privateFood--;person.hunger=clamp(person.hunger-.74,0,1);person.foodEaten++;f.eaten++;return null;}
     if(person.hunger>.55&&this.farmAction("meal"))return "meal";
     if(person.fatigue>.60)return this.communityEnabled?person.home:"bunk";
     if(person.energy<.50)return "seat";
-    if(this.communityEnabled&&person.privateFood&&person.hunger>.5){person.privateFood--;person.hunger=clamp(person.hunger-.74,0,1);person.foodEaten++;f.eaten++;return null;}
     if(f.meals<4&&this.farmAction("kitchen"))return "kitchen";
     if(f.seeds<2&&f.plots.some(p=>p.stage==="empty"))return "seeds";
     const available=f.plots.filter(p=>this.farmAction(p.id)&&(!this.residents.some(other=>other!==person&&other.activity===p.id))&&this.task?.object?.id!==p.id);
@@ -502,6 +503,7 @@
     };
     const go=p=>current?.id===p.id?[]:move?[{kind:move,target:p.id}]:null;
     for(const p of places){
+      if(socialPlaces.some(x=>x.id===p.id)&&(!this.communityEnabled||p.id.endsWith("Home")))continue;
       if(!this.farmEnabled&&farmPlaces.includes(p))continue;
       const m=this.siteMemory[p.id], route=go(p);
       if(!route)continue;
@@ -551,8 +553,8 @@
       if(score>0)add("farm:"+o.id+":"+action,action+" · "+o.name,"Necesidades, recursos y estado real de la granja",score-.025*Math.hypot(p.x-this.position.x,p.z-this.position.z),[...r,{kind:"interact",object:o.id}]);
     }
     if(this.communityEnabled&&move&&this.socialComfort("nia")){
-      const job=this.communityChoice("nia");if(job){const loc=places.find(p=>p.id===job.site);add("community:"+job.project,job.verb+" · "+communityProjects.find(p=>p.id===job.project).name,"Contribuir a un proyecto de todos",1.85-.018*Math.hypot(loc.x-this.position.x,loc.z-this.position.z),[{kind:move,target:loc.id}]);}
-      if(this.needs.boredom>.45){const key=Object.entries(this.community.hobbies.nia).sort((a,b)=>b[1]-a[1])[0][0];add("hobby:"+key,"Disfrutar de una afición","Tiempo libre y preferencias personales",.75+this.needs.boredom*.6,[{kind:move,target:({music:"club",study:"biblioteca",garden:"huerto"})[key]}]);}
+      const job=this.communityChoice("nia");if(job){const loc=places.find(p=>p.id===job.site);add("community:"+job.project,job.verb+" · "+communityProjects.find(p=>p.id===job.project).name,"Contribuir a un proyecto de todos",1.85-.018*Math.hypot(loc.x-this.position.x,loc.z-this.position.z),[{kind:move,target:loc.id},{kind:"observe"}]);}
+      if(this.needs.boredom>.45){const key=Object.entries(this.community.hobbies.nia).sort((a,b)=>b[1]-a[1])[0][0];add("hobby:"+key,"Disfrutar de una afición","Tiempo libre y preferencias personales",.75+this.needs.boredom*.6,[{kind:move,target:({music:"club",study:"biblioteca",garden:"huerto"})[key]},{kind:"observe"}]);}
       if(this.social>.65){for(const p of this.residents){if(p.activity||p.path.length)continue;const loc=places.find(x=>Math.hypot(x.x-p.position.x,x.z-p.position.z)<1);if(loc&&Math.hypot(loc.x-this.position.x,loc.z-this.position.z)>1.3)add("meet:"+p.id,"Buscar a "+p.name,"Necesito compañía",.8+this.social*.65,[{kind:move,target:loc.id}]);}}
     }
     // An experiment is generated by combining reachable places with previous outcomes.
