@@ -210,9 +210,13 @@
     this.curiosity=clamp(this.curiosity+dt*.007,0,1);this.social=clamp(this.social+dt*.003,0,1);
     if(this.task){const t=this.task;
       t.elapsed+=dt;
+      if(t.target&&this.farmEnabled&&this.energy<.18&&this.activeGoal?.key!=="recover"){if(this.activeGoal)this.finishGoal("interrupted","Necesito recuperar energía durante el recorrido");this.task=null;this.speed=0;this.next=this.age;return view();}
+      if(t.target&&this.farmEnabled&&this.urgentNeed()&&!this.activeGoal?.steps.slice(this.activeGoal.cursor).some(s=>s.object===this.urgentNeed())&&this.canReserve(this.urgentNeed())){if(this.activeGoal)this.finishGoal("interrupted","Necesidad vital durante el recorrido");this.task=null;this.speed=0;this.next=this.age;return view();}
       if(t.target){
         const waypoint=t.path?.[0]||t.target;
         const dx=waypoint.x-this.position.x,dz=waypoint.z-this.position.z,d=Math.hypot(dx,dz);
+        if(this.avoidanceEnabled){const key=waypoint.x+":"+waypoint.z;if(t.progressKey!==key||d<(t.bestDistance??Infinity)-.12){t.progressKey=key;t.bestDistance=d;t.progressAt=this.age;}
+          else if(this.age-t.progressAt>8){const newPath=route(this.position,t.target);if(newPath&&(t.replans||0)<2){t.path=newPath;t.replans=(t.replans||0)+1;t.progressKey=null;this.speed=0;return view();}if(this.activeGoal)this.finishGoal("failed","Paso bloqueado; buscaré otra actividad");this.emit("interrupted",{kind:t.kind,source:t.source,description:"Recorrido bloqueado"});this.task=null;this.speed=0;this.next=this.age+2;return view();}}
         const maxSpeed=this.gait[t.kind], accel=t.kind==="run"?3.2:2.0, brake=3.5;
         const heading=d>1e-6?Math.atan2(dx,dz):this.yaw;
         this.yaw+=clamp(angleDelta(heading,this.yaw),-dt*5.5,dt*5.5);
@@ -223,7 +227,7 @@
         // Turn in place if facing away; the authored gait is already in place.
         const move=Math.min(d,this.speed*dt*alignment);
         const advanced=d>1e-6?this.advanceAgent('nia',waypoint,move):true;if(!advanced)this.speed=0;
-        this.energy=clamp(this.energy-dt*(.003+(t.kind==="run"?.022:.006)*this.speed/maxSpeed),0,1);
+        this.energy=clamp(this.energy-dt*(.003+(t.kind==="run"?.022:.006)*this.speed/maxSpeed)*(this.farmEnabled?NEED_RATE:1),0,1);
         if(Math.hypot(this.position.x-waypoint.x,this.position.z-waypoint.z)<.015&&(!this.avoidanceEnabled||this.agentClear('nia',waypoint))){this.position={x:waypoint.x,z:waypoint.z};if(t.path?.length>1){t.path.shift();this.speed=0;}else{this.curiosity=clamp(this.curiosity-.18,0,1);this.complete();}}
       }else{
         this.energy=clamp(this.energy+dt*(t.kind==="rest"?.045:t.kind==="observe"?.009:-.015),0,1);
@@ -471,7 +475,8 @@
           person.activity=null;person.farmVerb=null;person.next=this.age+2;
         }
       }
-      if(person.path.length){const p=person.path[0],dx=p.x-person.position.x,dz=p.z-person.position.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.66);if(d>0)this.advanceAgent(person.id,p,move);person.energy=clamp(person.energy-dt*.007,0,1);if(Math.hypot(person.position.x-p.x,person.position.z-p.z)<.015&&(!this.avoidanceEnabled||this.agentClear(person.id,p))){person.position={...p};person.path.shift();if(!person.path.length){person.visits[person.goal]=(person.visits[person.goal]||0)+1;person.next=this.age+12;if(person.activity)person.actionUntil=this.age+(person.activity===person.home?22:person.activity==="community"?7:person.activity==="hobby"?12:objects.find(o=>o.id===person.activity)?.duration||3);}}}
+      if(person.path.length){const p=person.path[0],dx=p.x-person.position.x,dz=p.z-person.position.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.66);
+      if(this.avoidanceEnabled){const key=p.x+":"+p.z;if(person.progressKey!==key||d<(person.bestDistance??Infinity)-.12){person.progressKey=key;person.bestDistance=d;person.progressAt=this.age;}else if(this.age-person.progressAt>8){person.path=[];person.activity=null;person.farmVerb=null;person.communityTask=null;person.hobby=null;person.progressKey=null;person.next=this.age+2;continue;}}if(d>0)this.advanceAgent(person.id,p,move);person.energy=clamp(person.energy-dt*.007*(this.farmEnabled?NEED_RATE:1),0,1);if(Math.hypot(person.position.x-p.x,person.position.z-p.z)<.015&&(!this.avoidanceEnabled||this.agentClear(person.id,p))){person.position={...p};person.path.shift();if(!person.path.length){person.visits[person.goal]=(person.visits[person.goal]||0)+1;person.next=this.age+12;if(person.activity)person.actionUntil=this.age+(person.activity===person.home?22:person.activity==="community"?7:person.activity==="hobby"?12:objects.find(o=>o.id===person.activity)?.duration||3);}}}
       else{person.energy=clamp(person.energy+dt*.018,0,1);if(this.age>=person.next&&!person.activity){const farmId=this.farmEnabled?(person.thirst>.68&&this.canReserve("water",person.id)?"drink":this.residentFarmChoice(person)):null;
       if(farmId&&this.canReserve(farmId==="drink"?"water":farmId,person.id)){const o=objects.find(o=>o.id===(farmId==="drink"?"water":farmId)),loc=places.find(p=>p.id===(farmId===person.home?person.home:o?.place)),path=loc&&route(person.position,loc);if(path){person.activity=farmId;person.farmVerb=this.farmAction(farmId);person.goal=loc.id;person.path=path;person.actionUntil=this.age+(o?.duration||22);person.next=this.age+2;continue;}}
       if(this.communityEnabled&&this.socialComfort(person.id)){
