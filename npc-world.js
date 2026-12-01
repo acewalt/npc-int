@@ -91,16 +91,25 @@
     else{const v=(min-a[axis])/delta,u=(max-a[axis])/delta;lo=Math.max(lo,Math.min(v,u));hi=Math.min(hi,Math.max(v,u));if(lo>hi)return false;}
    }return true;
  });
+ let navigationGraph=null;
  function route(a,b){
+   if(!clear(a,a)||!clear(b,b))return null;
    if(clear(a,b))return [{x:b.x,z:b.z}];
-   const nodes=[a,b,...obstacles.flatMap(o=>[-1,1].flatMap(x=>[-1,1].map(z=>({x:o.x+x*(o.hx+.42),z:o.z+z*(o.hz+.42)}))))];
-   const dist=nodes.map(()=>Infinity),prev=[],done=new Set();dist[0]=0;
-   while(done.size<nodes.length){
-    let u=-1;for(let j=0;j<nodes.length;j++)if(!done.has(j)&&(u<0||dist[j]<dist[u]))u=j;
-    if(u<0||!Number.isFinite(dist[u]))break;if(u===1){const path=[];for(let k=1;k!==0;k=prev[k])path.unshift({x:nodes[k].x,z:nodes[k].z});return path;}
-    done.add(u);for(let j=1;j<nodes.length;j++)if(!done.has(j)&&clear(nodes[u],nodes[j])){const cost=dist[u]+Math.hypot(nodes[u].x-nodes[j].x,nodes[u].z-nodes[j].z);if(cost<dist[j]){dist[j]=cost;prev[j]=u;}}
-   }return null;
+   if(!navigationGraph){
+     const seen=new Set(),nodes=obstacles.flatMap(o=>[-1,1].flatMap(x=>[-1,1].map(z=>({x:o.x+x*(o.hx+.42),z:o.z+z*(o.hz+.42)})))).filter(p=>Math.abs(p.x)<=BOUNDS&&Math.abs(p.z)<=BOUNDS&&clear(p,p)).filter(p=>{const k=p.x.toFixed(4)+":"+p.z.toFixed(4);if(seen.has(k))return false;seen.add(k);return true;});
+     const edges=nodes.map(()=>[]);for(let j=0;j<nodes.length;j++)for(let k=j+1;k<nodes.length;k++)if(clear(nodes[j],nodes[k])){const cost=Math.hypot(nodes[j].x-nodes[k].x,nodes[j].z-nodes[k].z);edges[j].push([k,cost]);edges[k].push([j,cost]);}
+     navigationGraph={nodes,edges};
+   }
+   const {nodes,edges}=navigationGraph,dist=nodes.map(p=>clear(a,p)?Math.hypot(a.x-p.x,a.z-p.z):Infinity),prev=nodes.map(()=>-1),end=nodes.map(p=>clear(p,b)?Math.hypot(b.x-p.x,b.z-p.z):Infinity),done=new Set();let best=-1,bestCost=Infinity;
+   for(let j=0;j<nodes.length;j++){
+     let u=-1;for(let k=0;k<nodes.length;k++)if(!done.has(k)&&(u<0||dist[k]<dist[u]))u=k;
+     if(u<0||!Number.isFinite(dist[u])||dist[u]>=bestCost)break;
+     if(dist[u]+end[u]<bestCost){best=u;bestCost=dist[u]+end[u];}
+     done.add(u);for(const [v,cost] of edges[u])if(!done.has(v)&&dist[u]+cost<dist[v]){dist[v]=dist[u]+cost;prev[v]=u;}
+   }
+   if(best<0)return null;const result=[{x:b.x,z:b.z}];for(let k=best;k>=0;k=prev[k])result.unshift({...nodes[k]});return result;
  }
+
  const labels={idle:"En reposo",walk:"Caminando",run:"Corriendo",jump:"Saltando",dance:"Bailando",rest:"Descansando",observe:"Observando",interact:"Usando un objeto",listen:"Escuchando",talk:"Conversando"};
  const aliases={water:["fuente","agua","fuente de agua"],book:["biblioteca","archivo"],workbench:["taller","mesa de trabajo"],plant:["planta","huerto","cultivo"],music:["musica","estacion musical"],sensor:["laboratorio","sensor"],bench:["banco"],bed:["cama"],desk:["escritorio"]};
  function mention(text){const s=norm(text);return objects.find(o=>[norm(o.name),...(aliases[o.id]||[])].some(a=>new RegExp("(^|\\W)"+a+"($|\\W)").test(s)))||null;}
@@ -321,7 +330,7 @@
     if(fault)answer+="Actualmente tiene una avería pendiente de reparación. ";
     return answer.trim();
   }
-  stationOwner(id){if(this.task?.object?.id===id)return "nia";return this.residents.find(p=>p.activity===(id==="water"?"drink":id))?.id||null;}
+  stationOwner(id){if(this.task?.object?.id===id||this.activeGoal?.steps.slice(this.activeGoal.cursor).some(s=>s.object===id))return "nia";return this.residents.find(p=>p.activity===(id==="water"?"drink":id))?.id||null;}
   canReserve(id,actor="nia"){const owner=this.stationOwner(id);return !owner||owner===actor;}
   farmAction(id){
     const f=this.farm,p=f.plots.find(p=>p.id===id);
@@ -501,7 +510,7 @@
   requestObject(id,available=["walk","interact"]){
     const o=objects.find(o=>o.id===id);if(!o||!available.includes("interact")||(o.farm&&(!this.farmEnabled||!this.farmAction(id))))return false;
     const p=places.find(p=>p.id===o.place),move=available.includes("walk")?"walk":available.includes("run")?"run":null;
-    if(this.nearby()?.id!==o.place&&!move)return false;
+    if(!this.canReserve(id)||this.nearby()?.id!==o.place&&!move)return false;
     if(this.activeGoal)this.finishGoal("interrupted","Nueva solicitud");
     if(this.task)this.emit("interrupted",{kind:this.task.kind,source:this.task.source});
     this.task=null;this.speed=0;
@@ -622,7 +631,7 @@
       }
     }
     if(available("rest")&&(!settled||this.energy<.46))add("recover","Recuperar energía aquí","Energía disponible",.18+1.6*(1-this.energy)+.45*risk,[{kind:"rest"}]);
-    if(settled&&move&&this.energy>.45&&this.nearby()?.id!=="cuarto"&&Math.hypot(this.position.x-6.7,this.position.z)>.5&&Object.values(this.needs).every(v=>v<.6))add("home","Volver a mi cuarto","He terminado mis proyectos; quiero un lugar propio para descansar",this.dayState().phase==="Noche"?.60:.36,[{kind:move,target:"cuarto"}]);
+    if(settled&&move&&this.energy>.45&&this.nearby()?.id!=="cuarto"&&Math.hypot(this.position.x-12,this.position.z)>.5&&Object.values(this.needs).every(v=>v<.6))add("home","Volver a mi cuarto","He terminado mis proyectos; quiero un lugar propio para descansar",this.dayState().phase==="Noche"?.60:.36,[{kind:move,target:"cuarto"}]);
     for(const k of ["dance","jump","run"]){
       if(!available(k)||this.energy<.55||settled)continue;
       const stat=this.actionMemory[k];
