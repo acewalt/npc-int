@@ -255,7 +255,7 @@ function send(text){
   if(text.startsWith("/")){command(text);return;}
   print("user",brain.relation.name+">",text);
   return Promise.resolve(brain.hear(text)).then(reply=>{
-    if(reply)window.setTimeout(()=>print("npc",brain.identity.name+">",reply),120);
+    if(reply)print("npc",brain.identity.name+">",reply);
     return reply;
   }).catch(err=>print("error","NPC>",String(err?.message||err)));
 }
