@@ -27,6 +27,7 @@
     }
     return null;
   }
+  function chooseExact(clips,state){const names=groups[state]||[];return names.map(n=>clips.find(c=>normalize(c.name)===normalize(n))).find(Boolean)||null;}
   function classify(text,mood=""){
     const s=normalize(text), m=normalize(mood);
     if(/^(hola|buenos dias|buenas tardes|buenas noches|hasta luego|adios)\b/.test(s))return "greeting";
@@ -41,7 +42,7 @@
     const n=normalize(name);
     return Object.keys(groups).filter(k=>groups[k].some(v=>normalize(v)===n)).filter(k=>k!=="listening").join(" / ")||"other";
   }
-  const api={normalize,groups,choose,classify,category};
+  const api={normalize,groups,choose,chooseExact,classify,category};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.NpcAvatarPolicy=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

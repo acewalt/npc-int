@@ -14,7 +14,7 @@ assert.match(html,/id="companionForget"/,"la barra superior debe incluir el bot�
 assert.match(companionUiSource,/command\("\/companion forget"\)/,"el botón debe reutilizar exactamente el comando /companion forget");
 assert.match(appSource,/print\("initiative",brain\.identity\.name\+" · iniciativa>"/,"las salidas autónomas deben llevar un prefijo distinto de una respuesta directa");
 assert.match(styleSource,/\.line\.initiative/,"la iniciativa debe tener una presentación visual diferenciada");
-const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(match=>match[1]);
+const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(match=>match[1].split("?")[0]);
 const position=name=>scripts.indexOf(name);
 
 for(const name of ["local-wiki.js","brain-pipeline.js","mental-cycle.js","cognitive-state.js","concept-graph.js","output-safety.js","intent-router.js"])

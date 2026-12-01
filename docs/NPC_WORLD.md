@@ -1,0 +1,22 @@
+# NIA embodied world v2
+
+The primary website loads NPC.fbx automatically (46 clips observed in the supplied recording). 
+The world is a small bounded procedural plaza with five landmarks. NIA has simulated age,
+energy, curiosity, visits, current goal and activity. A utility planner chooses exploration,
+observation or rest using internal drives; physical requests are validated against available
+animation clips before scheduling. World actions work independently of the Qwen language layer.
+No claims of consciousness, open-ended general intelligence or real-world agency are made.
+
+Manual animation preview pauses world simulation. Auto restores it. Vida autónoma toggles
+self-selected tasks. The camera follows motion by default; orbit and frame are available.
+Walk/run move the parent transform on the floor, using a horizontal-root-motion-stripped
+copy of the clip. Original clips remain available in the library. The map uses unobstructed
+straight-line navigation, not a general navmesh. Jump duration is tied to the FBX clip.
+World memory records completed activities, not merely requested ones.
+
+The floating dialogue uses fixed width, pagination and exponentially smoothed head projection.
+The full transcript remains visible in a separate messaging-style column. The library is collapsible.
+
+Tests: node tests/npc-world-smoke.js checks the deterministic simulation and request parsing
+with neural-enabled/disabled context flags; these are not actual Qwen inference tests.
+Browser/WebGL, actual Qwen quality and gait/foot contact require visual/runtime verification.
