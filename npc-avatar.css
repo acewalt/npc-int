@@ -152,3 +152,5 @@ body{background:#101923;color:var(--text);font-family:system-ui,sans-serif}
 .nia-speed-label{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#b9ced9}.nia-speed-label select{max-width:60px;background:#203343;color:#dce8ee;border:1px solid #4b697b;border-radius:5px;padding:5px}.nia-inspector [data-crops] small{line-height:1.5}
 
 .nia-inspector [data-assets-summary]{display:block;font-size:11px;color:#9ec9b5;overflow-wrap:anywhere;max-width:100%}
+
+.nia-life-card{display:grid;gap:5px;padding:10px;margin:8px 0;border:1px solid #3d5666;border-radius:8px;background:#1b2a37}.nia-life-card p,.nia-life-card small{font-size:11px;margin:0;line-height:1.45}.nia-life-card small{color:#b4c6d1}.nia-inspector [data-food-detail]{line-height:1.6;font-size:12px}
