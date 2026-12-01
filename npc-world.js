@@ -4,13 +4,44 @@
  const GAIT=Object.freeze({walk:.82,run:1.65});
  const approach=(v,target,maxDelta)=>v+clamp(target-v,-maxDelta,maxDelta);
  const angleDelta=(target,current)=>Math.atan2(Math.sin(target-current),Math.cos(target-current));
- const kinds=["walk","run","jump","dance","rest","observe"];
+ const kinds=["walk","run","jump","dance","rest","observe","interact"];
  const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  const places=[{id:"centro",label:"centro",x:0,z:0},{id:"jardin",label:"jardín",x:-2.3,z:-1.8},{id:"observatorio",label:"observatorio",x:2.4,z:-1.4},{id:"descanso",label:"zona de descanso",x:-1.9,z:2.2},{id:"ventana",label:"mirador",x:2.2,z:2.1}];
- const labels={idle:"En reposo",walk:"Caminando",run:"Corriendo",jump:"Saltando",dance:"Bailando",rest:"Descansando",observe:"Observando",listen:"Escuchando",talk:"Conversando"};
+ const BOUNDS=8.5;
+ places.push({id:"biblioteca",label:"biblioteca",x:-6,z:-5.4},{id:"fuente",label:"fuente",x:0,z:-6.5},{id:"taller",label:"taller",x:6,z:-5.4},{id:"huerto",label:"huerto",x:-6,z:5.4},{id:"plaza",label:"plaza musical",x:0,z:6.5},{id:"laboratorio",label:"laboratorio",x:6,z:5.4});
+ const objects=[
+ {id:"book",place:"biblioteca",name:"archivo de conocimiento",type:"study",duration:5,need:"knowledge",gain:.45},
+ {id:"water",place:"fuente",name:"fuente de agua",type:"drink",duration:3,need:"thirst",gain:.72},
+ {id:"workbench",place:"taller",name:"mesa de trabajo",type:"build",duration:5,need:"purpose",gain:.55},
+ {id:"plant",place:"huerto",name:"cultivo",type:"tend",duration:4,need:"purpose",gain:.45},
+ {id:"music",place:"plaza",name:"estación musical",type:"play",duration:5,need:"boredom",gain:.72},
+ {id:"sensor",place:"laboratorio",name:"sensor experimental",type:"test",duration:4,need:"knowledge",gain:.55},
+ {id:"bench",place:"descanso",name:"banco de descanso",type:"rest",duration:5,need:"energy",gain:.45}
+ ];
+ // Shared collision geometry: the rendered structures use these same rectangles.
+ const obstacles=[{x:-4.3,z:0,hx:.65,hz:1.8},{x:4.4,z:0,hx:.65,hz:1.8},{x:0,z:-4.2,hx:1.25,hz:.55},{x:0,z:4.2,hx:1.25,hz:.55}];
+ const clear=(a,b)=>!obstacles.some(o=>{
+   let lo=0,hi=1;for(const [axis,half] of [["x",o.hx+.35],["z",o.hz+.35]]){
+    const delta=b[axis]-a[axis],min=o[axis]-half,max=o[axis]+half;
+    if(Math.abs(delta)<1e-8){if(a[axis]<min||a[axis]>max)return false;}
+    else{const v=(min-a[axis])/delta,u=(max-a[axis])/delta;lo=Math.max(lo,Math.min(v,u));hi=Math.min(hi,Math.max(v,u));if(lo>hi)return false;}
+   }return true;
+ });
+ function route(a,b){
+   if(clear(a,b))return [{x:b.x,z:b.z}];
+   const nodes=[a,b,...obstacles.flatMap(o=>[-1,1].flatMap(x=>[-1,1].map(z=>({x:o.x+x*(o.hx+.42),z:o.z+z*(o.hz+.42)}))))];
+   const dist=nodes.map(()=>Infinity),prev=[],done=new Set();dist[0]=0;
+   while(done.size<nodes.length){
+    let u=-1;for(let j=0;j<nodes.length;j++)if(!done.has(j)&&(u<0||dist[j]<dist[u]))u=j;
+    if(u<0||!Number.isFinite(dist[u]))break;if(u===1){const path=[];for(let k=1;k!==0;k=prev[k])path.unshift({x:nodes[k].x,z:nodes[k].z});return path;}
+    done.add(u);for(let j=1;j<nodes.length;j++)if(!done.has(j)&&clear(nodes[u],nodes[j])){const cost=dist[u]+Math.hypot(nodes[u].x-nodes[j].x,nodes[u].z-nodes[j].z);if(cost<dist[j]){dist[j]=cost;prev[j]=u;}}
+   }return null;
+ }
+ const labels={idle:"En reposo",walk:"Caminando",run:"Corriendo",jump:"Saltando",dance:"Bailando",rest:"Descansando",observe:"Observando",interact:"Usando un objeto",listen:"Escuchando",talk:"Conversando"};
  function intent(text){
   const s=norm(text).replace(/^[¿¡]+/,"").replace(/[.!?]+$/,"").trim();
   if(/^(?:que (?:estas haciendo|haces|quieres hacer(?: hoy)?|vas a hacer)|donde estas|cual es tu (?:meta|objetivo)|que (?:ves|hay a tu alrededor))$/.test(s))return {query:true};
+  if(/^(?:que (?:objetos|lugares) (?:hay|conoces)|que has aprendido|como te sientes|que necesitas)$/.test(s))return {query:true,detail:true};
   const clean=s.replace(/^(?:(?:nia(?:-01)?)[,:]?\s+|por favor[,:]?\s+|(?:puedes|podrias|quiero que|me gustaria que)\s+)/,"").replace(/(?:\s+(?:por favor|para ver|a ver|un poco))$/,"");
   if(/^(?:no |nunca )/.test(clean))return null;
   if(/^(?:salta|saltar|saltes|da un salto)$/.test(clean))return {kind:"jump"};
@@ -18,32 +49,39 @@
   if(/^(?:camina|caminar|camines|anda|explora|explorar|explores|pasea)$/.test(clean))return {kind:"walk"};
   if(/^(?:baila|bailar|bailes)$/.test(clean))return {kind:"dance"};
   if(/^(?:para|detente|parate|descansa|descansar|descanses|quieto|quieta)$/.test(clean))return {kind:"rest"};
+  const use=clean.match(/^(?:usa|utiliza|interactua con|examina)\s+(?:la |el |los )?(.+)$/);
+  if(use){const obj=objects.find(o=>norm(o.name)===use[1]||norm(places.find(p=>p.id===o.place).label)===use[1]);if(obj)return {kind:"interact",object:obj.id};}
   const dest=clean.match(/^(?:ve|vete|camina|acercate|ir)\s+(?:a|al|hacia)\s+(?:la |el )?(.+)$/);
   if(dest){const place=places.find(p=>norm(p.label)===dest[1]||p.id===dest[1]);if(place)return {kind:"walk",target:place.id};}
   return null;
  }
  class World{
   constructor(random=Math.random){this.random=random;this.reset();}
-  reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;}
-  snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
-  emit(type,data){this.events.push({type,age:this.age,...data});}
+  reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;this.needs={thirst:.24,boredom:.25,knowledge:.5,purpose:.45};this.objectMemory={};this.inventory={notes:0,parts:0};this.journal=[];this.contact=null;this.preferences.interact=.65;}
+  snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},needs:{...this.needs},objectMemory:Object.fromEntries(Object.entries(this.objectMemory).map(([k,v])=>[k,{...v}])),inventory:{...this.inventory},journal:this.journal.map(x=>({...x})),contact:this.contact?{...this.contact}:null,object:this.task?.object?.id||null,route:this.task?.path?.map(p=>({...p}))||[],energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
+  emit(type,data){this.events.push({type,age:this.age,...data});if(this.events.length>128)this.events.shift();if(["goal-created","goal-result","object-used","contact"].includes(type)){this.journal.push({type,age:this.age,text:data.label||data.description||data.reason||type});if(this.journal.length>100)this.journal.shift();}}
   drain(){return this.events.splice(0);}
   pickTarget(id){if(id)return places.find(p=>p.id===id);
     return places.filter(p=>Math.hypot(p.x-this.position.x,p.z-this.position.z)>.7).sort((a,b)=>(this.visits[a.id]||0)-(this.visits[b.id]||0)||a.id.localeCompare(b.id))[0]||places[0];}
-  start(kind,source="auto",targetId,planned=false){
-    if(!["walk","run","jump","dance","rest","observe"].includes(kind))return false;
+  start(kind,source="auto",targetId,planned=false,objectId){
+    if(!kinds.includes(kind))return false;
     const target=kind==="walk"||kind==="run"?this.pickTarget(targetId):null;
     if((kind==="walk"||kind==="run")&&!target)return false;
+    const path=target?route(this.position,target):null;
+    if(target&&!path)return false;
+    const object=kind==="interact"?objects.find(o=>o.id===objectId):null;
+    if(kind==="interact"&&(!object||this.nearby()?.id!==object.place))return false;
     if(!planned&&this.activeGoal)this.finishGoal("interrupted","Actividad alternativa");
     if(this.task)this.emit("interrupted",{kind:this.task.kind,source:this.task.source});
     if(!target)this.speed=0;
-    this.task={kind,source,target,planned,elapsed:0,initialEnergy:this.energy,duration:{jump:2,dance:6,rest:7,observe:4}[kind]||0};
-    this.goal=target?"Llegar a "+target.label:({jump:"Probar un salto",dance:"Moverme al ritmo",rest:"Recuperar energía",observe:"Examinar el entorno"})[kind];
+    this.task={kind,source,target,path,object,planned,elapsed:0,initialEnergy:this.energy,duration:object?.duration||({jump:2,dance:6,rest:7,observe:4}[kind]||0)};
+    this.goal=object?"Usar "+object.name:target?"Llegar a "+target.label:({jump:"Probar un salto",dance:"Moverme al ritmo",rest:"Recuperar energía",observe:"Examinar el entorno"})[kind];
     this.emit("start",{kind,source,target:target?.label||null});return true;
   }
   complete(){const t=this.task;if(!t)return;if(t.target)this.visits[t.target.id]=(this.visits[t.target.id]||0)+1;
-    this.last=t.target?"Llegué a "+t.target.label:({jump:"Terminé un salto",dance:"Terminé de bailar",rest:"Terminé de descansar",observe:"Observé el entorno"})[t.kind];
-    this.history.push({age:this.age,kind:t.kind,source:t.source,target:t.target?.id||null});if(this.history.length>80)this.history.shift();
+    if(t.object)this.useObject(t.object);
+    this.last=t.object?"Utilicé "+t.object.name:t.target?"Llegué a "+t.target.label:({jump:"Terminé un salto",dance:"Terminé de bailar",rest:"Terminé de descansar",observe:"Observé el entorno"})[t.kind];
+    this.history.push({age:this.age,kind:t.kind,source:t.source,target:t.target?.id||null,object:t.object?.id||null});if(this.history.length>80)this.history.shift();
     this.emit("complete",{kind:t.kind,source:t.source,target:t.target?.label||null,description:this.last});
     const reward=t.target?1/(this.visits[t.target.id]||1):t.kind==="rest"?clamp((this.energy-t.initialEnergy)*4,0,1):t.kind==="observe"?.65:.55;
     this.preferences[t.kind]=clamp(this.preferences[t.kind]*.84+reward*.16,.12,.95);
@@ -56,11 +94,15 @@
     this.task=null;this.speed=0;this.goal="Elegir mi próxima actividad";this.next=this.age+.5+this.random()*1.3;}
   step(dt,context={}){
     dt=clamp(Number(dt)||0,0,.25);if(!dt)return this.snapshot();
-    this.age+=dt;this.curiosity=clamp(this.curiosity+dt*.007,0,1);this.social=clamp(this.social+dt*.003,0,1);
+    this.age+=dt;
+    for(const [k,r] of Object.entries({thirst:.0018,boredom:.0026,knowledge:.0012,purpose:.0015}))this.needs[k]=clamp(this.needs[k]+dt*r,0,1);
+    if(context.attentive&&(!this.task||!["jump","interact"].includes(this.task.kind))){this.speed=0;return this.snapshot();}
+    this.curiosity=clamp(this.curiosity+dt*.007,0,1);this.social=clamp(this.social+dt*.003,0,1);
     if(this.task){const t=this.task;
       t.elapsed+=dt;
       if(t.target){
-        const dx=t.target.x-this.position.x,dz=t.target.z-this.position.z,d=Math.hypot(dx,dz);
+        const waypoint=t.path?.[0]||t.target;
+        const dx=waypoint.x-this.position.x,dz=waypoint.z-this.position.z,d=Math.hypot(dx,dz);
         const maxSpeed=this.gait[t.kind], accel=t.kind==="run"?3.2:2.0, brake=3.5;
         const heading=d>1e-6?Math.atan2(dx,dz):this.yaw;
         this.yaw+=clamp(angleDelta(heading,this.yaw),-dt*5.5,dt*5.5);
@@ -72,7 +114,7 @@
         const move=Math.min(d,this.speed*dt*alignment);
         if(d>1e-6){this.position.x+=dx/d*move;this.position.z+=dz/d*move;}
         this.energy=clamp(this.energy-dt*(.003+(t.kind==="run"?.022:.006)*this.speed/maxSpeed),0,1);
-        if(d<=move+.001){this.position={x:t.target.x,z:t.target.z};this.curiosity=clamp(this.curiosity-.18,0,1);this.complete();}
+        if(d<=move+.001){this.position={x:waypoint.x,z:waypoint.z};if(t.path?.length>1){t.path.shift();this.speed=0;}else{this.curiosity=clamp(this.curiosity-.18,0,1);this.complete();}}
       }else{
         this.energy=clamp(this.energy+dt*(t.kind==="rest"?.045:t.kind==="observe"?.009:-.015),0,1);
         if(t.elapsed>=t.duration)this.complete();
@@ -102,11 +144,16 @@
     const allowed=k=>kinds.includes(k);
     this.reset();
     this.age=n(data.age,0,1e12);this.next=this.age+.5;
-    this.position={x:n(data.position.x,-3.8,3.8),z:n(data.position.z,-3.8,3.8)};
+    this.position={x:n(data.position.x,-BOUNDS,BOUNDS),z:n(data.position.z,-BOUNDS,BOUNDS)};
+    if(!clear(this.position,this.position))this.position={x:0,z:0};
     this.yaw=angleDelta(n(data.yaw,-100,100),0);
     this.energy=n(data.energy,0,1,.88);this.curiosity=n(data.curiosity,0,1,.68);this.social=n(data.social,0,1,.48);
     for(const k of kinds)this.preferences[k]=n(data.preferences?.[k],.12,.95,this.preferences[k]);
     for(const k of Object.keys(GAIT))this.setGait(k,data.gait?.[k]);
+    for(const k of Object.keys(this.needs))this.needs[k]=n(data.needs?.[k],0,1,this.needs[k]);
+    for(const o of objects){const v=data.objectMemory?.[o.id];if(v&&typeof v==="object")this.objectMemory[o.id]={uses:count(v.uses),lastUsed:n(v.lastUsed,0,this.age),effect:n(v.effect,0,1)};}
+    this.inventory={notes:count(data.inventory?.notes),parts:count(data.inventory?.parts)};
+    this.journal=(Array.isArray(data.journal)?data.journal:[]).slice(-100).filter(j=>j&&typeof j.text==="string").map(j=>({type:str(j.type),age:n(j.age,0,this.age),text:str(j.text)}));
     this.last=str(data.last,this.last);
     this.goal="Retomar mi vida";
     this.goalSerial=count(data.goalSerial);
@@ -121,12 +168,37 @@
     this.goalLog=(Array.isArray(data.goalHistory)?data.goalHistory:[]).slice(-60).filter(g=>g&&typeof g.key==="string"&&["completed","interrupted","failed"].includes(g.status)).map(g=>({id:count(g.id),key:str(g.key),label:str(g.label),status:g.status,reason:str(g.reason),completedSteps:count(g.completedSteps),totalSteps:count(g.totalSteps),age:n(g.age,0,this.age),energyChange:n(g.energyChange,-1,1),...(Array.isArray(g.evidence)?{evidence:g.evidence.slice(0,2).filter(e=>e&&place(e.place)).map(e=>({place:e.place,observations:count(e.observations),arrivals:count(e.arrivals),meanTravelCost:n(e.meanTravelCost,-1,1)}))}:{})}));
     this.goalSerial=Math.max(this.goalSerial,...this.goalLog.map(g=>g.id));
     const p=data.plan;
-    if(p&&typeof p.key==="string"&&Array.isArray(p.steps)&&p.steps.length>0&&p.steps.length<=8&&Number.isInteger(p.cursor)&&p.cursor>=0&&p.cursor<p.steps.length&&p.steps.every(s=>s&&allowed(s.kind)&&(!s.target||(["walk","run"].includes(s.kind)&&place(s.target))))){
-      this.activeGoal={id:count(p.id),key:str(p.key),label:str(p.label),reason:str(p.reason),score:n(p.score,-10,10),steps:p.steps.map(s=>({kind:s.kind,...(s.target?{target:s.target}:{})})),cursor:p.cursor,created:n(p.created,0,this.age),initialEnergy:n(p.initialEnergy,0,1,this.energy)};
+    if(p&&typeof p.key==="string"&&Array.isArray(p.steps)&&p.steps.length>0&&p.steps.length<=8&&Number.isInteger(p.cursor)&&p.cursor>=0&&p.cursor<p.steps.length&&p.steps.every(s=>s&&allowed(s.kind)&&(!s.target||(["walk","run"].includes(s.kind)&&place(s.target)))&&(s.kind!=="interact"||objects.some(o=>o.id===s.object)))){
+      this.activeGoal={id:count(p.id),key:str(p.key),label:str(p.label),reason:str(p.reason),score:n(p.score,-10,10),steps:p.steps.map(s=>({kind:s.kind,...(s.target?{target:s.target}:{}),...(s.kind==="interact"?{object:s.object}:{})})),cursor:p.cursor,created:n(p.created,0,this.age),initialEnergy:n(p.initialEnergy,0,1,this.energy)};
       this.goalSerial=Math.max(this.goalSerial,this.activeGoal.id);
     }
     // Resume the unfinished plan step from the saved location, not a fictitious completed action.
     this.emit("resumed",{age:this.age});return true;
+  }
+  useObject(o){
+    const before=o.need==="energy"?this.energy:this.needs[o.need];
+    if(o.need==="energy")this.energy=clamp(this.energy+o.gain,0,1);
+    else this.needs[o.need]=clamp(before-o.gain,0,1);
+    if(o.type==="study"||o.type==="test")this.inventory.notes++;
+    if(o.type==="build")this.inventory.parts++;
+    const m=this.objectMemory[o.id]||{uses:0,lastUsed:0,effect:0};m.uses++;m.lastUsed=this.age;m.effect=Math.abs(before-(o.need==="energy"?this.energy:this.needs[o.need]));this.objectMemory[o.id]=m;
+    this.emit("object-used",{object:o.id,description:"Usé "+o.name+"; efecto "+Math.round(m.effect*100)+"%"});
+  }
+  acknowledge(text,context={}){
+    const decision=this.consider("talk",context);
+    this.contact={accepted:decision.accepted,age:this.age,text:String(text).slice(0,240),reason:decision.reason};
+    this.emit("contact",{reason:decision.accepted?"Decidí atender un mensaje":"Decidí aplazar la conversación"});return decision;
+  }
+  requestObject(id,available=["walk","interact"]){
+    const o=objects.find(o=>o.id===id);if(!o||!available.includes("interact"))return false;
+    const p=places.find(p=>p.id===o.place),move=available.includes("walk")?"walk":available.includes("run")?"run":null;
+    if(this.nearby()?.id!==o.place&&!move)return false;
+    if(this.activeGoal)this.finishGoal("interrupted","Nueva solicitud");
+    if(this.task)this.emit("interrupted",{kind:this.task.kind,source:this.task.source});
+    this.task=null;this.speed=0;
+    const steps=[...(this.nearby()?.id===o.place?[]:[{kind:move,target:p.id}]),{kind:"interact",object:id}];
+    this.activeGoal={id:++this.goalSerial,key:"use:"+id,label:"Usar "+o.name,reason:"Solicitud del jugador",score:1,steps,cursor:0,created:this.age,initialEnergy:this.energy};
+    this.next=this.age;return true;
   }
   nearby(){return places.find(p=>Math.hypot(p.x-this.position.x,p.z-this.position.z)<.18)||null;}
   recordOutcome(t){
@@ -154,7 +226,7 @@
     this.emit("goal-result",{...result});this.activeGoal=null;
   }
   proposeGoals(context={}){
-    const available=k=>!context.available||context.available.includes(k);
+    const available=k=>k==="interact"?!!context.available?.includes(k):!context.available||context.available.includes(k);
     const move=available("walk")?"walk":available("run")?"run":null;
     const current=this.nearby(), out=[], risk=clamp(Number(context.drives?.amenaza)||0,0,1);
     const recent=this.goalLog.slice(-6);
@@ -181,6 +253,13 @@
         "Necesidad de energía y coste de desplazamiento",
         .25+1.5*(1-this.energy)+.30*(m?.meanRestGain||0)-.15*distance+.3*risk,[...route,{kind:"rest"}]);
     }
+    if(available("interact"))for(const o of objects){
+      const p=places.find(p=>p.id===o.place),r=go(p);if(!r)continue;
+      const urgency=o.need==="energy"?1-this.energy:this.needs[o.need],m=this.objectMemory[o.id];
+      const distance=Math.hypot(p.x-this.position.x,p.z-this.position.z);
+      add("use:"+o.id,"Usar "+o.name,m?"Satisfacer una necesidad mediante experiencia conocida":"Descubrir la función de un objeto",
+        .48+urgency*1.2+(m?0:.2)-.035*distance-.2*risk,[...r,{kind:"interact",object:o.id}]);
+    }
     // An experiment is generated by combining reachable places with previous outcomes.
     const known=places.filter(p=>(this.siteMemory[p.id]?.observations||0)>0);
     if(move&&available("observe")&&this.energy>.55){
@@ -205,7 +284,7 @@
     return out.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
   }
   deliberate(context={}){
-    const available=k=>!context.available||context.available.includes(k);
+    const available=k=>k==="interact"?!!context.available?.includes(k):!context.available||context.available.includes(k);
     const risk=clamp(Number(context.drives?.amenaza)||0,0,1);
     if(this.activeGoal){
       const step=this.activeGoal.steps[this.activeGoal.cursor];
@@ -224,7 +303,7 @@
     if(this.activeGoal){
       const g=this.activeGoal,step=g.steps[g.cursor];
       this.lastDecision={kind:step.kind,target:step.target||null,score:g.score,reason:g.reason,goal:g.label,step:g.cursor+1,total:g.steps.length,age:this.age};
-      if(!this.start(step.kind,"auto",step.target,true))this.finishGoal("failed","No se pudo iniciar la acción");
+      if(!this.start(step.kind,"auto",step.target,true,step.object))this.finishGoal("failed","No se pudo iniciar la acción");
       return;
     }
     const best=this.rank(context)[0];
@@ -269,6 +348,6 @@
  }
  function pageText(text,limit=150){const words=String(text||"").trim().split(/\s+/).filter(Boolean),out=[];let page="";for(let word of words){while(word.length>limit){if(page){out.push(page);page="";}out.push(word.slice(0,limit));word=word.slice(limit);}if(!word)continue;if(page&&page.length+word.length+1>limit){out.push(page);page="";}page+=(page?" ":"")+word;}if(page)out.push(page);return out;}
  function smooth(current,target,dt,k=9){return current+(target-current)*(1-Math.exp(-k*Math.max(0,dt)));}
- const api={World,intent,places,labels,pageText,smooth,GAIT,angleDelta};
+ const api={World,intent,places,objects,obstacles,route,clear,BOUNDS,labels,pageText,smooth,GAIT,angleDelta};
  if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.NpcIntWorld=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
