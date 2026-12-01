@@ -149,3 +149,17 @@ for(const seed of [.2,.6,.9]){
  const copy=new W.World();assert.ok(copy.restore(JSON.parse(JSON.stringify(w.save()))));assert.equal(copy.findings.length,w.findings.length);assert.equal(copy.dayState().number,w.dayState().number);
 }
 console.log("Experience-generated investigations, factual findings and day cycle OK");
+
+const ext=new W.World(()=>.3),ctx={autonomous:true,extended:true,available:["walk","run","rest","observe","interact","dance","jump"],compact:true};
+assert.equal(ext.interpret("usa fuente de agua").object,"water");
+assert.equal(ext.interpret("y la fuente de agua?").topic,"object");
+assert.equal(ext.interpret("ya la usaste?").object,"water");
+assert.ok(ext.requestObject("water"));assert.ok(ext.objectReply("water").includes("pendiente"));
+for(let i=0;i<600&&ext.requests.water.status==="pending";i++)ext.step(.1,ctx);
+assert.equal(ext.requests.water.status,"completed");assert.ok(ext.objectReply("water").includes("completé"));
+for(let i=0;i<24000;i++){ext.step(.1,ctx);ext.drain();}
+assert.ok(ext.missions.length>0);assert.ok(ext.missions.some(m=>m.stage===m.stages.length));
+assert.ok(ext.incidents.some(i=>i.status==="resolved"));assert.ok(ext.residents.some(r=>r.meetings>0));assert.ok(Object.keys(ext.percepts).length>0);
+assert.ok(ext.residents.every(r=>W.clear(r.position,r.position)));
+const restoredExt=new W.World();assert.ok(restoredExt.restore(JSON.parse(JSON.stringify(ext.save()))));assert.equal(restoredExt.missions.length,ext.missions.length);assert.equal(restoredExt.requests.water.status,"completed");assert.equal(restoredExt.residents[0].meetings,ext.residents[0].meetings);
+console.log("Contextual objects, persistent missions, incidents, residents and perception OK");
