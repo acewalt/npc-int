@@ -7,6 +7,7 @@
   const world=new W.World();
   let pages=[],pageIndex=0,pageAt=0,bx=null,by=null,worldOn=true,worldKind="",follow=true,forward=0;
   const DEFAULT_FBX="NPC.fbx";
+  const FBX_CANDIDATES=[DEFAULT_FBX,"npc.fbx"];
   host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / CUERPO 3D</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar NIA</button><button data-life type="button" aria-pressed="true">Vida autónoma</button><button data-follow type="button" aria-pressed="true">Seguir cámara</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-world-hud"><strong data-goal>Reconocer el entorno</strong><span data-world-status>Inicio de vida</span><span data-energy></span></div><div class="npc-avatar-bubble" hidden><span data-speech></span><small data-page></small></div></div><details class="npc-animation-panel"><summary>Biblioteca de animaciones</summary><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div></details>';
   const $=s=>host.querySelector(s);
   const stage=$(".npc-avatar-stage"), bubble=$(".npc-avatar-bubble"), placeholder=$(".npc-avatar-placeholder"), status=$(".npc-avatar-status"), info=$(".npc-avatar-info"), list=$("select"), file=$('input[type="file"]'), time=$("[data-time]"), duration=$("[data-duration]"), autoButton=$("[data-auto]"), playButton=$("[data-play]"), loop=$("[data-loop]");
@@ -129,10 +130,10 @@
       if(kind){const c=kind==="walk"||kind==="run"?inPlace(locomotionClip(kind)):kind==="rest"||kind==="observe"?policy.choose(clips,"idle"):policy.chooseExact(clips,kind);if(c){autoState="world";play(c,kind!=="jump");}}
       else state(now<speechUntil?"talking":now<waitingUntil?"listening":"idle");
     }
-    for(const e of world.drain()){if(e.type==="complete"){try{brain.remember("world",e.description,.44);}catch{} } }
-    $("[data-goal]").textContent=snap.goal;
+    for(const e of world.drain()){if(e.type==="complete"){try{brain.remember("world",e.description,.44);}catch{} }else if(e.type==="goal-result"){try{brain.remember("world-goal",e.label+" — "+e.status+" ("+e.completedSteps+"/"+e.totalSteps+")",.55);}catch{}} }
+    $("[data-goal]").textContent=snap.goal+(snap.plan?" · "+Math.min(snap.plan.cursor+1,snap.plan.steps.length)+"/"+snap.plan.steps.length:"");
     $("[data-world-status]").textContent=(task?W.labels[task.kind]:busy?"En conversación":"En reposo")+" · "+Math.floor(snap.age)+" s de vida";
-    $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares "+Object.keys(snap.visits).length+"/"+W.places.length;
+    $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares observados "+Object.values(snap.siteMemory).filter(m=>m.observations>0).length+"/"+W.places.length+" · metas "+snap.goalHistory.filter(g=>g.status==="completed").length;
     const encounter=snap.encounter;if(encounter&&!encounter.accepted&&snap.age-encounter.age<5)$("[data-world-status]").textContent+=" · Prefiere seguir con su actividad";
   }
   function frameBody(){
@@ -292,13 +293,21 @@
   loop.addEventListener("change",()=>{if(current&&!automatic){current.setLoop(loop.checked?THREE.LoopRepeat:THREE.LoopOnce,loop.checked?Infinity:1);current.clampWhenFinished=!loop.checked}});
   $("[data-frame]").addEventListener("click",frameBody);
   time.addEventListener("input",()=>{if(current&&mixer){setAuto(false);paused=true;playButton.textContent="Reanudar";current.time=Number(time.value);mixer.update(0)}});
-  $("[data-life]").addEventListener("click",()=>{worldOn=!worldOn;$("[data-life]").setAttribute("aria-pressed",String(worldOn));if(!worldOn&&world.task?.source==="auto"){world.task=null;worldKind="";state("idle");}});
+  $("[data-life]").addEventListener("click",()=>{worldOn=!worldOn;$("[data-life]").setAttribute("aria-pressed",String(worldOn));if(!worldOn){if(world.activeGoal)world.finishGoal("interrupted","Autonomía desactivada");if(world.task?.source==="auto"){world.task=null;worldKind="";state("idle");}}});
   $("[data-follow]").addEventListener("click",()=>{follow=!follow;$("[data-follow]").setAttribute("aria-pressed",String(follow));if(follow)frameBody();});
   // Physical requests and grounded world questions bypass neural paraphrasing.
   // The same action executor serves symbolic and Qwen modes.
   if(typeof send==="function"){
     const originalCommand=command;
-    command=function(raw){const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();worldKind="";speechUntil=0;waitingUntil=0;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=0;frameBody();state("idle");}}return result;};
+    command=function(raw){
+      if(/^\/life(?:\s|$)/i.test(String(raw).trim())){
+        const s=world.snapshot(), p=s.plan;
+        const steps=p?p.steps.map((x,j)=>(j<p.cursor?"✓":j===p.cursor?"→":"·")+" "+W.labels[x.kind]+(x.target?" → "+x.target:"")).join(" | "):"Sin plan activo";
+        const recent=s.goalHistory.slice(-4).map(g=>g.label+" ["+g.status+"]").join(" | ")||"Sin resultados";
+        print("system","LIFE>","Meta: "+s.goal+" · Motivo: "+(p?.reason||"Sin meta activa")+" · Plan: "+steps+" · Experiencias recientes: "+recent);
+        return;
+      }
+      const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();worldKind="";speechUntil=0;waitingUntil=0;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=0;frameBody();state("idle");}}return result;};
     const originalSend=send;
     send=function(text){
       if(String(text).trim().startsWith("/")||!String(text).trim())return originalSend(text);
@@ -327,12 +336,12 @@
     const token=++generation;
     setStatus("Cargando cuerpo 3D de NIA-01…");
     try{
-      const response=await fetch(new URL(encodeURIComponent(DEFAULT_FBX),document.baseURI),{cache:"default"});
-      if(!response.ok)throw Error("HTTP "+response.status);
-      const blob=await response.blob();
+      let blob=null,loadedName=DEFAULT_FBX;
+      for(const name of FBX_CANDIDATES){const response=await fetch(new URL(encodeURIComponent(name),document.baseURI),{cache:"default"});if(!response.ok)continue;const candidate=await response.blob();if(candidate.size>=27&&!candidate.type.includes("text/html")){blob=candidate;loadedName=name;break;}}
+      if(!blob)throw Error("FBX no encontrado");
       if(token!==generation)return;
       if(blob.size<27||blob.type.includes("text/html"))throw Error("El recurso no es un FBX");
-      await load(new File([blob],DEFAULT_FBX,{type:"application/octet-stream"}),false);
+      await load(new File([blob],loadedName,{type:"application/octet-stream"}),false);
     }catch(e){
       if(token!==generation)return;
       // Preserve compatibility with the previous local-import version.
