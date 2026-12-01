@@ -93,7 +93,7 @@
       const [t,f,o]=await Promise.all([import("three"),import("three/addons/loaders/FBXLoader.js"),import("three/addons/controls/OrbitControls.js")]);
       THREE=t;FBXLoader=f.FBXLoader;OrbitControls=o.OrbitControls;
       renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia("(max-width: 760px)").matches?1.25:1.75));
       renderer.setClearColor(0x101918);
       renderer.outputColorSpace=THREE.SRGBColorSpace;
       stage.prepend(renderer.domElement);
@@ -194,7 +194,7 @@
     const before={...world.position}, busy=now<waitingUntil||now<speechUntil;
     let drives={};try{drives=brain.drives||{}}catch{}
     const available=availableActions(), attentive=now<attentionUntil;
-    const snap=world.step(dt,{busy,attentive,autonomous:worldOn||world.activeGoal?.reason==="Solicitud del jugador",drives,available});
+    const snap=world.step(dt,{compact:true,busy,attentive,autonomous:worldOn||world.activeGoal?.reason==="Solicitud del jugador",drives,available});
     if(world.task?.kind==="jump"&&world.task.elapsed===0){const clip=policy.chooseExact(clips,"jump");if(clip)world.task.duration=Math.max(.1,clip.duration);}
     const deltaX=snap.position.x-before.x,deltaZ=snap.position.z-before.z;
     const actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;
@@ -222,7 +222,7 @@
     $("[data-goal]").textContent=snap.goal+(snap.plan?" · "+Math.min(snap.plan.cursor+1,snap.plan.steps.length)+"/"+snap.plan.steps.length:"");
     $("[data-world-status]").textContent=(task?W.labels[task.kind]:busy?"En conversación":"En reposo")+" · "+Math.floor(snap.age)+" s de vida";
     $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares observados "+Object.values(snap.siteMemory).filter(m=>m.observations>0).length+"/"+W.places.length+" · metas "+snap.goalHistory.filter(g=>g.status==="completed").length;
-    if(now-lastPanel>=300){lastPanel=now;updatePanel(snap);}
+    if(now-lastPanel>=300){lastPanel=now;updatePanel(world.snapshot());}
     if(attentive)$("[data-world-status]").textContent="Atendiendo · "+Math.floor(snap.age)+" s de vida";
     if(replyPending&&now>=waitingUntil){contact("Procesamiento prolongado · "+(queued?queued+" mensajes en espera":"esperando al motor"));}else if(!replyPending&&now>=speechUntil&&now>=attentionUntil&&!activeTurn)contact("Disponible");
   }
@@ -435,7 +435,7 @@
         brain.remember("world-interaction",String(text)+" → "+reply,.48);
         print("npc",brain.identity.name+">",reply);
       }else{
-        try{await Promise.resolve(originalSend(text));await new Promise(resolve=>setTimeout(resolve,250));}
+        try{await Promise.resolve(originalSend(text));}
         catch(e){console.warn("NIA turn",e);}
         if(activeTurn?.id===id&&!activeTurn.answered){
           print("npc",brain.identity.name+">","Recibí tu mensaje, pero no conseguí formular una respuesta fiable. "+world.describe());
@@ -447,7 +447,7 @@
     }
     send=function(raw){
       const text=String(raw||"").trim();if(!text)return;
-      if(text.startsWith("/")){if(/^\/reset(?:\s|$)/i.test(text)&&activeTurn){contact("Hay una respuesta en curso; termina antes de reiniciar");return;}transcript.classList.add("show-debug");document.getElementById("nia-debug")?.setAttribute("aria-pressed","true");return originalSend(text);}
+      if(text.startsWith("/")){if(/^\/reset(?:\s|$)/i.test(text)&&(activeTurn||queued)){contact("Hay una respuesta en curso; termina antes de reiniciar");return;}transcript.classList.add("show-debug");document.getElementById("nia-debug")?.setAttribute("aria-pressed","true");return originalSend(text);}
       const id=world.receive(text);saveLife();queued++;contact(queued>1?"Mensaje recibido · "+queued+" en espera":"Mensaje recibido");
       turnChain=turnChain.catch(()=>{}).then(async()=>{queued--;await processTurn(text,id);}).catch(err=>{world.answer(id,"","failed");activeTurn=null;replyPending=false;saveLife();contact("Error al procesar el mensaje");console.warn(err);});
       return turnChain;
@@ -457,6 +457,8 @@
   // Restore recent chat visually without replaying speech animations.
   for(const e of world.episodes.slice(-12)){if(e.status==="answered"||e.status==="deferred"){previousPrint("user",brain.relation.name+">",e.text);if(e.reply)previousPrint("npc",brain.identity.name+">",e.reply);}}
   observer.takeRecords();
+  for(const e of world.episodes.filter(e=>e.status==="received")){world.answer(e.id,"El mensaje quedó pendiente al cerrar la sesión.","failed");previousPrint("user",brain.relation.name+">",e.text);previousPrint("system","MEMORIA>","Mensaje pendiente de la sesión anterior. Puedes volver a enviarlo.");}
+  observer.takeRecords();saveLife();
   print=function(kind,prefix,text){
     if(kind==="initiative"&&(activeTurn||replyPending||queued||(world.task&&world.commitment()>.48))&&!/peligro|amenaza|auxilio/i.test(String(text)))return;
     if(kind==="npc"&&activeTurn&&!activeTurn.answered){world.answer(activeTurn.id,text);activeTurn.answered=true;}
