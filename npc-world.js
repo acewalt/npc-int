@@ -121,7 +121,7 @@
  function mention(text){const s=norm(text);return objects.find(o=>[norm(o.name),...(aliases[o.id]||[])].some(a=>new RegExp("(^|\\W)"+a+"($|\\W)").test(s)))||null;}
  function intent(text,reference){
   const s=norm(text).replace(/^[¿¡]+/,"").replace(/[.!?]+$/,"").trim().replace(/^nia(?:-01)?[,:]?\s+/,"");
-  if(/^(?:que (?:estas haciendo|haces|quieres hacer(?: hoy)?|vas a hacer)|donde estas|cual es tu (?:meta|objetivo)|que (?:hay a tu alrededor))$/.test(s))return {query:true};
+  if(/^(?:que (?:te gustaria hacer(?: hoy)?|quisieras hacer(?: hoy)?|estas haciendo|haces|quieres hacer(?: hoy)?|vas a hacer)|donde estas|cual es tu (?:meta|objetivo)|que (?:hay a tu alrededor))$/.test(s))return {query:true};
   if(/^(?:que (?:objetos|lugares) (?:hay|conoces)|que has aprendido|como te sientes|que necesitas)$/.test(s))return {query:true,detail:true,topic:/objetos|lugares/.test(s)?"map":/aprendido/.test(s)?"learning":"needs"};
   if(/^(?:cual es tu proposito|que quieres lograr|que proyectos tienes|que estas construyendo|que sueñas|cuales son tus metas)$/.test(s))return {query:true,topic:"purpose"};
   if(/^(?:que recuerdas de mi|recuerdas lo que te dije|que recuerdas)$/.test(s)||/^recuerdas (?:algo |lo que te dije )?sobre /.test(s))return {query:true,topic:"memory"};
