@@ -231,3 +231,9 @@ assert.ok(daily.farmUse("kitchen",daily.residents[0]));assert.equal(daily.farm.p
 assert.ok(daily.farmUse("meal",daily));assert.equal(daily.farm.meals,3);assert.equal(daily.lifeMind("nia").lastMeal,daily.farm.lastCooked);
 const copyDaily=new W.World();assert.ok(copyDaily.restore(JSON.parse(JSON.stringify(daily.save()))));assert.equal(copyDaily.lifeMind("luma").credits,2);assert.equal(copyDaily.lifeMind("nia").lastMeal,daily.farm.lastCooked);assert.equal(Object.values(copyDaily.farm.dishes).reduce((a,b)=>a+b,0),3);
 console.log("Individual memories, skills and recipe stock persistence OK");
+
+const interior=new W.World(()=>.5);interior.communityEnabled=true;interior.farmEnabled=true;interior.lifeMind("luma").credits=4;
+assert.equal(interior.decorChoice("luma"),"art");assert.ok(!interior.installDecor("luma","art"));
+const home=W.places.find(p=>p.id==="lumaHome");interior.residents[0].position={x:home.x,z:home.z};assert.ok(interior.installDecor("luma","art"));assert.equal(interior.lifeMind("luma").credits,0);assert.ok(!interior.installDecor("luma","art"));assert.equal(interior.lifeMind("luma").decor.length,1);
+const reloadInterior=new W.World();assert.ok(reloadInterior.restore(JSON.parse(JSON.stringify(interior.save()))));assert.equal(reloadInterior.lifeMind("luma").decor[0],"art");
+console.log("Personal furnishing purchases require credits, proximity and persist OK");
