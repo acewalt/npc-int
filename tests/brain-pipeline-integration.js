@@ -326,6 +326,22 @@ async function verifyCompleteBrowserOrder(){
   assert.deepStrictEqual(Array.from(fullPipeline.state.trace.at(-1).stages),expectedStages);
   assert.strictEqual(vm.runInContext("brain.cognitiveState.current.intent",browser),"internal_tick");
 
+  // Actual symbolic send path and neural generation adapter; inference is mocked.
+  const neural=browser.NpcIntNeuralWeb;
+  browser.setTimeout=fn=>{fn();return 1;};
+  neural.state.enabled=false;
+  const oldLength=getElement("terminal").children.length;
+  await Promise.resolve(vm.runInContext('send("hola")',browser));
+  assert.ok(getElement("terminal").children.length>oldLength,"el envío simbólico sigue produciendo salida");
+  let calls=0;
+  browser.NpcIntQwenBrowser={state:{ready:true,supported:true,device:"wasm",modelId:"test-double"},generate:async()=>{calls++;return "Podemos explorar una idea juntos.";}};
+  neural.state.enabled=true;neural.state.mode="qwen";
+  await neural.generate("exploremos una idea","Podemos explorar una idea juntos.");
+  assert.equal(calls,1,"la ruta neuronal llama al adaptador Qwen");
+  browser.NpcIntQwenBrowser.generate=async()=>{throw Error("simulated backend failure");};
+  assert.strictEqual(await neural.generate("exploremos una idea","Podemos explorar una idea juntos."),null);
+  assert.match(neural.state.lastError,/simulated backend failure/);
+  neural.state.enabled=false;
   const terminal=getElement("terminal");
   const beforeCommand=terminal.children.length;
   vm.runInContext('command("/pipeline")',browser);

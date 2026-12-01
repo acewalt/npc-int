@@ -124,7 +124,7 @@
     const task=world.task,kind=task?.kind||"";
     if(kind!==worldKind){worldKind=kind;
       if(kind){const c=kind==="walk"||kind==="run"?inPlace(locomotionClip(kind)):kind==="rest"||kind==="observe"?policy.choose(clips,"idle"):policy.chooseExact(clips,kind);if(c){autoState="world";play(c,kind!=="jump");}}
-      else if(!busy)state("idle");
+      else state(now<speechUntil?"talking":now<waitingUntil?"listening":"idle");
     }
     for(const e of world.drain()){if(e.type==="complete"){try{brain.remember("world",e.description,.44);}catch{} } }
     $("[data-goal]").textContent=snap.goal;
@@ -293,6 +293,8 @@
   // Physical requests and grounded world questions bypass neural paraphrasing.
   // The same action executor serves symbolic and Qwen modes.
   if(typeof send==="function"){
+    const originalCommand=command;
+    command=function(raw){const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();worldKind="";speechUntil=0;waitingUntil=0;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=0;frameBody();state("idle");}}return result;};
     const originalSend=send;
     send=function(text){
       const intent=W.intent(text);if(!intent)return originalSend(text);
