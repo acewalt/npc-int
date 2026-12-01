@@ -432,13 +432,13 @@
           else if(intent.detail)reply="Energía "+Math.round(world.energy*100)+"%, sed "+Math.round(world.needs.thirst*100)+"%, aburrimiento "+Math.round(world.needs.boredom*100)+"%, interés por aprender "+Math.round(world.needs.knowledge*100)+"%.";
           else reply=world.describe();
         }else reply=requestAction(intent).reply;
-        brain.remember("world-interaction",String(text)+" → "+reply,.48);
+        try{brain.remember("world-interaction",String(text)+" → "+reply,.48);}catch{}
         print("npc",brain.identity.name+">",reply);
       }else{
         try{await Promise.resolve(originalSend(text));}
         catch(e){console.warn("NIA turn",e);}
         if(activeTurn?.id===id&&!activeTurn.answered){
-          print("npc",brain.identity.name+">","Recibí tu mensaje, pero no conseguí formular una respuesta fiable. "+world.describe());
+          activeTurn.failed=true;print("npc",brain.identity.name+">","Recibí tu mensaje, pero no conseguí formular una respuesta fiable. "+world.describe());
         }
       }
       if(activeTurn?.id===id&&!activeTurn.answered)world.answer(id,"","failed");
@@ -455,13 +455,14 @@
   }
   const previousPrint=print;
   // Restore recent chat visually without replaying speech animations.
-  for(const e of world.episodes.slice(-12)){if(e.status==="answered"||e.status==="deferred"){previousPrint("user",brain.relation.name+">",e.text);if(e.reply)previousPrint("npc",brain.identity.name+">",e.reply);}}
+  if(world.age>0){const startup=transcript.querySelectorAll(".line.npc");for(const line of startup)if(line.textContent.includes("Estoy activo. Puedes hablarme."))line.remove();}
+  for(const e of world.episodes.slice(-12)){if(e.status==="answered"||e.status==="deferred"||(e.status==="failed"&&e.reply)){previousPrint("user",brain.relation.name+">",e.text);if(e.reply)previousPrint("npc",brain.identity.name+">",e.reply);}}
   observer.takeRecords();
   for(const e of world.episodes.filter(e=>e.status==="received")){world.answer(e.id,"El mensaje quedó pendiente al cerrar la sesión.","failed");previousPrint("user",brain.relation.name+">",e.text);previousPrint("system","MEMORIA>","Mensaje pendiente de la sesión anterior. Puedes volver a enviarlo.");}
   observer.takeRecords();saveLife();
   print=function(kind,prefix,text){
     if(kind==="initiative"&&(activeTurn||replyPending||queued||(world.task&&world.commitment()>.48))&&!/peligro|amenaza|auxilio/i.test(String(text)))return;
-    if(kind==="npc"&&activeTurn&&!activeTurn.answered){world.answer(activeTurn.id,text);activeTurn.answered=true;}
+    if(kind==="npc"&&activeTurn&&!activeTurn.answered){world.answer(activeTurn.id,text,activeTurn.failed?"failed":"answered");activeTurn.answered=true;}
     return previousPrint(kind,prefix,text);
   };
   fillList();
