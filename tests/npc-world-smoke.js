@@ -112,3 +112,15 @@ assert.equal(W.intent("qué objetos hay").topic,"map");
 assert.equal(W.intent("qué has aprendido").topic,"learning");
 assert.equal(W.intent("usa la fuente").object,"water");
 assert.equal(W.intent("no uses la fuente"),null);
+
+for(const neuralEnabled of [false,true]){
+ const w=new W.World(()=>.2),ctx={autonomous:true,available:["walk","run","rest","observe","interact","dance","jump"],neuralEnabled};
+ for(let i=0;i<36000;i++){w.step(.1,ctx);w.drain();}
+ assert.ok(w.achievements.length>=2);assert.ok(w.projectSummary().some(p=>p.done));
+ const id=w.receive("Me gusta diseñar personajes");assert.ok(w.answer(id,"Lo recordaré"));assert.equal(w.recall("personajes")[0].text,"Me gusta diseñar personajes");assert.equal(w.answer(id,"duplicado"),false);
+ const copy=new W.World();assert.ok(copy.restore(JSON.parse(JSON.stringify(w.save()))));assert.equal(copy.achievements.length,w.achievements.length);assert.equal(copy.recall("personajes")[0].id,id);
+ assert.equal(copy.projectSummary().filter(p=>p.done).length,w.projectSummary().filter(p=>p.done).length);
+}
+assert.equal(W.intent("Nia, ve a tu cuarto").target,"cuarto");
+assert.equal(W.intent("duerme").object,"bed");
+console.log("Personal room, irreversible project stages and conversation recall OK");
