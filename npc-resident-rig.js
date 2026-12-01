@@ -12,12 +12,12 @@
     n.material=Array.isArray(n.material)?n.material.map(tint):tint(n.material);
    });
    root.scale.setScalar(options.scale);offset.position.set(options.offset.x,options.offset.y,options.offset.z);offset.add(model);root.add(offset);
-   const mixer=new T.AnimationMixer(model),state={root,model,mixer,materials,skeletons,clips:{idle:options.idle,walk:options.walk,run:options.run},current:null,kind:null,fading:new Map()};
+   const mixer=new T.AnimationMixer(model),state={root,model,mixer,materials,skeletons,clips:{idle:options.idle,walk:options.walk,run:options.run,sit:options.sit},current:null,kind:null,fading:new Map()};
    update(state,0,0,{walk:.82,run:1.65});return state;
   }catch(e){for(const m of materials.values())m.dispose();for(const sk of skeletons)sk.dispose();throw e;}
  }
- function update(s,dt,speed,gait){
-  const desired=speed>.08?(speed>1.2&&s.clips.run?"run":"walk"):"idle";
+ function update(s,dt,speed,gait,pose=null){
+  const desired=pose&&s.clips[pose]&&speed<.08?pose:speed>.08?(speed>1.2&&s.clips.run?"run":"walk"):"idle";
   const kind=s.clips[desired]?desired:s.clips.idle?"idle":s.clips.walk?"walk":s.clips.run?"run":null;
   if(kind&&kind!==s.kind){
    const next=s.mixer.clipAction(s.clips[kind]),old=s.current;
@@ -25,7 +25,7 @@
    if(old&&old!==next){old.crossFadeTo(next,.26,false);s.fading.set(old,s.mixer.time+.29);}
    s.current=next;s.kind=kind;
   }
-  if(s.current){const rate=s.kind==="idle"?1:Math.max(.25,Math.min(1.35,speed/(gait[s.kind]||.82)));const old=s.current.getEffectiveTimeScale();s.current.setEffectiveTimeScale(old+(rate-old)*(1-Math.exp(-Math.max(0,dt)*12)));}
+  if(s.current){const rate=["idle","sit"].includes(s.kind)?1:Math.max(.25,Math.min(1.35,speed/(gait[s.kind]||.82)));const old=s.current.getEffectiveTimeScale();s.current.setEffectiveTimeScale(old+(rate-old)*(1-Math.exp(-Math.max(0,dt)*12)));}
   s.mixer.update(dt);
   for(const [action,end] of s.fading)if(s.mixer.time>=end){if(action!==s.current)action.stop();s.fading.delete(action);}
  }
