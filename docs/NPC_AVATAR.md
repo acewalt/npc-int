@@ -1,9 +1,10 @@
 # NIA-01 · cuerpo 3D
 
-En la terminal web principal, pulsa **Importar FBX** y selecciona el archivo
-que contiene la malla, esqueleto y acciones. Se procesa en el navegador y se
-intenta guardar en IndexedDB para restaurarlo al recargar. Quitar elimina la
-copia local. No se envía el FBX a ningún servidor. Three.js 0.180.0 y sus
+La terminal web principal carga automáticamente `unity_Sitting Clap_all_actions.fbx`
+desde la raíz del repositorio, mediante una URL relativa compatible con GitHub Pages.
+El archivo debe estar publicado en main. **Cambiar modelo** es opcional y
+**Restaurar NIA** vuelve al cuerpo predeterminado. Si falta el archivo remoto,
+se intenta recuperar una importación local anterior. Three.js 0.180.0 y sus
 loaders se obtienen de jsDelivr (requieren Internet en la primera carga).
 
 El FBX suministrado tiene 46 Animation Stacks en el binario, una malla Ch36 y
@@ -25,8 +26,10 @@ necesitan contexto físico (caminar, correr, sentarse, morir, etc.) no se
 disparan automáticamente por un mensaje. Arrastra para orbitar, usa la rueda
 para acercar y pulsa Encuadrar para restaurar la vista.
 
-El FBX original no se incluye en el repo público: pesa unos 54,8 MB y no se
-ha verificado la licencia de redistribución. Si el modelo tiene texturas
+El propietario solicitó publicar el FBX original en el repo público.
+La carga automática está preparada; el binario aún debe transferirse a GitHub
+mediante Git, conservando el nombre exacto. El conector de edición textual
+no puede transferir el adjunto binario directamente. Si el modelo tiene texturas
 externas, estas pueden faltar. La lógica de selección se prueba con
 node tests/npc-avatar-policy-smoke.js; la validación visual del FBX se hace
 en un navegador con WebGL y el archivo original.

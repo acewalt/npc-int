@@ -3,7 +3,8 @@
   const host=document.getElementById("npc-avatar"), transcript=document.getElementById("terminal");
   if(!host||!transcript||!window.NpcAvatarPolicy||typeof host.querySelector!=="function"||typeof MutationObserver!=="function")return;
   const policy=window.NpcAvatarPolicy;
-  host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / CUERPO 3D</strong><label class="npc-avatar-upload">Importar FBX<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Quitar</button><span class="npc-avatar-status" role="status">Importa el FBX. Se guarda localmente en este navegador.</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-avatar-bubble" hidden></div></div><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div>';
+  const DEFAULT_FBX="unity_Sitting Clap_all_actions.fbx";
+  host.innerHTML='<header class="npc-avatar-head"><strong>NIA-01 / CUERPO 3D</strong><label class="npc-avatar-upload">Cambiar modelo<input type="file" accept=".fbx" aria-label="Importar personaje FBX"></label><button data-reset type="button">Restaurar NIA</button><span class="npc-avatar-status" role="status">Cargando cuerpo 3D de NIA-01…</span></header><div class="npc-avatar-stage"><div class="npc-avatar-placeholder">NIA-01<br>Personaje 3D · FBX</div><div class="npc-avatar-bubble" hidden></div></div><div class="npc-avatar-controls"><button data-auto type="button" aria-pressed="true">Auto</button><button data-preview type="button">Previsualizar</button><button data-play type="button">Pausa</button><button data-frame type="button">Encuadrar</button><label><input type="checkbox" data-loop checked> Loop</label><input type="search" placeholder="Buscar acción…" aria-label="Buscar acción"><select size="4" aria-label="Acciones del FBX"></select><input data-time type="range" min="0" max="1" step="0.01" value="0" aria-label="Tiempo de animación"><span data-duration>0.00 s</span></div><div class="npc-avatar-info">Sin modelo</div>';
   const $=s=>host.querySelector(s);
   const stage=$(".npc-avatar-stage"), bubble=$(".npc-avatar-bubble"), placeholder=$(".npc-avatar-placeholder"), status=$(".npc-avatar-status"), info=$(".npc-avatar-info"), list=$("select"), file=$('input[type="file"]'), time=$("[data-time]"), duration=$("[data-duration]"), autoButton=$("[data-auto]"), playButton=$("[data-play]"), loop=$("[data-loop]");
   let THREE, FBXLoader, OrbitControls, renderer, scene, camera, controls, mixer, body, model, head, clips=[], current=null, generation=0, automatic=true, paused=false, timer=0, latest="", speechUntil=0, waitingUntil=0, autoState="idle", rigHeight=1.8, resizeObserver;
@@ -208,7 +209,7 @@
   file.addEventListener("change",()=>{if(file.files[0])load(file.files[0],true);file.value=""});
   $("[data-reset]").addEventListener("click",async()=>{
     ++generation;if(body)clearModel();try{await storage("delete")}catch{}
-    setStatus("FBX retirado. Importa otro personaje.");
+    await loadDefault();
   });
   autoButton.addEventListener("click",()=>setAuto(!automatic));
   $("[data-preview]").addEventListener("click",()=>preview(clips[Number(list.value)]));
@@ -219,7 +220,23 @@
   $("[data-frame]").addEventListener("click",frameBody);
   time.addEventListener("input",()=>{if(current&&mixer){setAuto(false);paused=true;playButton.textContent="Reanudar";current.time=Number(time.value);mixer.update(0)}});
   fillList();
-  // Asset stays on the user's device. A reload restores the same local FBX.
-  const initialGeneration=generation;
-  storage("get").then(saved=>{if(saved&&generation===initialGeneration)load(saved,false)}).catch(()=>{});
+  // The canonical NIA body is served by GitHub Pages, not selected by each user.
+  async function loadDefault(){
+    const token=++generation;
+    setStatus("Cargando cuerpo 3D de NIA-01…");
+    try{
+      const response=await fetch(new URL(encodeURIComponent(DEFAULT_FBX),document.baseURI),{cache:"default"});
+      if(!response.ok)throw Error("HTTP "+response.status);
+      const blob=await response.blob();
+      if(token!==generation)return;
+      if(blob.size<27||blob.type.includes("text/html"))throw Error("El recurso no es un FBX");
+      await load(new File([blob],DEFAULT_FBX,{type:"application/octet-stream"}),false);
+    }catch(e){
+      if(token!==generation)return;
+      // Preserve compatibility with the previous local-import version.
+      try{const saved=await storage("get");if(token!==generation)return;if(saved){await load(saved,false);return}}catch{}
+      if(token===generation)setStatus("Cuerpo predeterminado no disponible ("+String(e.message||e)+"). Falta publicar "+DEFAULT_FBX+" en la raíz del repositorio.");
+    }
+  }
+  loadDefault();
 })();
