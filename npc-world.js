@@ -41,7 +41,7 @@
  function intent(text){
   const s=norm(text).replace(/^[¿¡]+/,"").replace(/[.!?]+$/,"").trim();
   if(/^(?:que (?:estas haciendo|haces|quieres hacer(?: hoy)?|vas a hacer)|donde estas|cual es tu (?:meta|objetivo)|que (?:ves|hay a tu alrededor))$/.test(s))return {query:true};
-  if(/^(?:que (?:objetos|lugares) (?:hay|conoces)|que has aprendido|como te sientes|que necesitas)$/.test(s))return {query:true,detail:true};
+  if(/^(?:que (?:objetos|lugares) (?:hay|conoces)|que has aprendido|como te sientes|que necesitas)$/.test(s))return {query:true,detail:true,topic:/objetos|lugares/.test(s)?"map":/aprendido/.test(s)?"learning":"needs"};
   const clean=s.replace(/^(?:(?:nia(?:-01)?)[,:]?\s+|por favor[,:]?\s+|(?:puedes|podrias|quiero que|me gustaria que)\s+)/,"").replace(/(?:\s+(?:por favor|para ver|a ver|un poco))$/,"");
   if(/^(?:no |nunca )/.test(clean))return null;
   if(/^(?:salta|saltar|saltes|da un salto)$/.test(clean))return {kind:"jump"};
@@ -163,7 +163,7 @@
       if(v&&typeof v==="object")this.siteMemory[p.id]={arrivals:count(v.arrivals),observations:count(v.observations),lastSeen:n(v.lastSeen,0,this.age),meanTravelCost:n(v.meanTravelCost,-1,1),meanRestGain:n(v.meanRestGain,-1,1),rests:count(v.rests)};
     }
     for(const k of kinds){const v=data.actionMemory?.[k];if(v&&typeof v==="object")this.actionMemory[k]={count:count(v.count),meanCost:n(v.meanCost,-1,1),meanDuration:n(v.meanDuration,0,1e5)};}
-    this.history=(Array.isArray(data.history)?data.history:[]).slice(-80).filter(h=>h&&allowed(h.kind)).map(h=>({age:n(h.age,0,this.age),kind:h.kind,source:h.source==="user"?"user":"auto",target:place(h.target)?h.target:null}));
+    this.history=(Array.isArray(data.history)?data.history:[]).slice(-80).filter(h=>h&&allowed(h.kind)).map(h=>({age:n(h.age,0,this.age),kind:h.kind,source:h.source==="user"?"user":"auto",target:place(h.target)?h.target:null,object:objects.some(o=>o.id===h.object)?h.object:null}));
     this.recent=(Array.isArray(data.recent)?data.recent:[]).filter(allowed).slice(-5);
     this.goalLog=(Array.isArray(data.goalHistory)?data.goalHistory:[]).slice(-60).filter(g=>g&&typeof g.key==="string"&&["completed","interrupted","failed"].includes(g.status)).map(g=>({id:count(g.id),key:str(g.key),label:str(g.label),status:g.status,reason:str(g.reason),completedSteps:count(g.completedSteps),totalSteps:count(g.totalSteps),age:n(g.age,0,this.age),energyChange:n(g.energyChange,-1,1),...(Array.isArray(g.evidence)?{evidence:g.evidence.slice(0,2).filter(e=>e&&place(e.place)).map(e=>({place:e.place,observations:count(e.observations),arrivals:count(e.arrivals),meanTravelCost:n(e.meanTravelCost,-1,1)}))}:{})}));
     this.goalSerial=Math.max(this.goalSerial,...this.goalLog.map(g=>g.id));
@@ -289,7 +289,7 @@
     if(this.activeGoal){
       const step=this.activeGoal.steps[this.activeGoal.cursor];
       if(!step||!available(step.kind))this.finishGoal("interrupted","Capacidad no disponible");
-      else if((this.energy<.30||risk>.85)&&step.kind!=="rest")this.finishGoal("interrupted","Necesidad urgente");
+      else if((this.energy<.30||risk>.85)&&step.kind!=="rest"&&!(step.kind==="interact"&&objects.some(o=>o.id===step.object&&o.need==="energy")))this.finishGoal("interrupted","Necesidad urgente");
     }
     if(!this.activeGoal){
       const choices=this.proposeGoals(context);
