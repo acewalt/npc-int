@@ -279,6 +279,6 @@ input.addEventListener("input",markHumanActivity);
 input.addEventListener("keydown",markHumanActivity);
 input.addEventListener("focus",markHumanActivity);
 document.addEventListener("pointerdown",markHumanActivity,{passive:true});
-document.addEventListener("click",()=>input.focus());
+document.addEventListener("click",e=>{if(e.target===terminal)input.focus();});
 boot();
 setAuto(true);
