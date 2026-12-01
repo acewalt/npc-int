@@ -90,13 +90,14 @@
   send=async function(text){
     text=(text||"").trim();
     if(!text)return;
-    if(!service.enabled){previousSend(text);return;}
+    if(!service.enabled)return previousSend(text);
     if(text.startsWith("/")){command(text);return;}
     print("user",brain.relation.name+">",text);
     let reply=brain.hear(text);
     if(reply&&typeof reply.then==="function")reply=await reply;
     if(service.lastError&&!service.ready)print("system","NLP>",`fallback lingüístico local · ${service.lastError}`);
-    if(reply)window.setTimeout(()=>print("npc",brain.identity.name+">",reply),120);
+    if(reply)print("npc",brain.identity.name+">",reply);
+    return reply;
   };
 
   const oldCommand=command;
