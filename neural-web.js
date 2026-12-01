@@ -647,8 +647,9 @@
       recordNeuralTurn(text,output);
       state.lastOutputWallMs=Date.now();
       window.NpcIntSocialTiming?.noteNpc?.(brain,state.lastOutputWallMs,false);
-      window.setTimeout(()=>print("npc",brain.identity.name+">",output),120);
+      print("npc",brain.identity.name+">",output);
     }
+    return output;
   };
 
   qwenButton?.addEventListener("click",event=>{
