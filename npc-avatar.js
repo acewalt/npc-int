@@ -148,7 +148,7 @@
   // The supplied FBX contains authored in-place clips; do not strip hip tracks.
   function inPlace(clip){return clip;}
   function requestAction(intent){
-    if(!body||!mixer||!automatic)return {ok:false,reply:"Mi cuerpo aún no está disponible o está en modo de previsualización. Activa Auto para que pueda moverme."};
+    if(!body||!mixer||!automatic||paused)return {ok:false,reply:"Mi cuerpo aún no está disponible o está en modo de previsualización. Activa Auto para que pueda moverme."};
     const kind=intent.kind;
     if(kind==="interact"){
       if(!world.consider(kind,{drives:brain.drives}).accepted)return {ok:false,reply:"He recibido la sugerencia, pero prefiero terminar mi actividad."};
@@ -386,7 +386,7 @@
       const result=originalCommand(raw);if(/^\/reset(?:\s|$)/i.test(String(raw))){world.reset();saveLife();worldKind="";speechUntil=0;waitingUntil=0;attentionUntil=0;replyPending=false;bubble.hidden=true;if(body){body.position.set(0,0,0);body.rotation.y=modelFacing;frameBody();state("idle");}}return result;};
     const originalSend=send;
     send=function(text){
-      if(String(text).trim().startsWith("/")||!String(text).trim())return originalSend(text);
+      if(String(text).trim().startsWith("/")){transcript.classList.add("show-debug");document.getElementById("nia-debug")?.setAttribute("aria-pressed","true");return originalSend(text);}if(!String(text).trim())return;
       const intent=W.intent(text);
       if(!intent||intent.query){
         const affinity=brain.relationshipModel?.trust??brain.relation?.trust??0;
@@ -395,7 +395,7 @@
       }
       if(!intent)return Promise.resolve().then(()=>originalSend(text)).catch(e=>{print("error","NPC>",String(e?.message||e));contact("No pude procesar el mensaje");replyPending=false;});
       try{markHumanActivity();print("user",brain.relation.name+">",text);
-        const reply=intent.query?(intent.detail?world.describe()+" Necesidades: sed "+Math.round(world.needs.thirst*100)+"%, aburrimiento "+Math.round(world.needs.boredom*100)+"%, interés por aprender "+Math.round(world.needs.knowledge*100)+"%. He usado "+Object.keys(world.objectMemory).length+" estaciones.":world.describe()):requestAction(intent).reply;
+        const reply=intent.query?(intent.topic==="map"?"En el hábitat hay "+W.places.length+" zonas: "+W.places.map(p=>p.label).join(", ")+". He observado "+Object.values(world.siteMemory).filter(m=>m.observations>0).length+".":intent.topic==="learning"?"Tengo "+world.inventory.notes+" registros de estudio y "+world.inventory.parts+" piezas. He usado "+(Object.keys(world.objectMemory).map(id=>W.objects.find(o=>o.id===id)?.name).filter(Boolean).join(", ")||"ninguna estación todavía")+".":intent.detail?"Mi energía es "+Math.round(world.energy*100)+"%, sed "+Math.round(world.needs.thirst*100)+"%, aburrimiento "+Math.round(world.needs.boredom*100)+"%, interés por aprender "+Math.round(world.needs.knowledge*100)+"%.":world.describe()):requestAction(intent).reply;
         brain.remember("world-interaction",String(text)+" → "+reply,.48);
         print("npc",brain.identity.name+">",reply);
       }catch(e){print("error","WORLD>",String(e.message||e));}
