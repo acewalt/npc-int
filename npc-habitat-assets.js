@@ -160,6 +160,8 @@
    if(!Number.isFinite(s)||s<=0)throw Error("Empty asset bounds");
    return s;
  }
+ // slot.yaw is the intended forward (+Z). Source models can have a different local forward.
+ function orientation(slot){const facing=Number.isFinite(slot.yaw)?slot.yaw:0,offset=Number.isFinite(slot.yawOffset)?slot.yawOffset:/^chairs\//.test(slot.asset)?Math.PI:slot.asset==="interiors/couch"?Math.PI:0;return {facing,meshYaw:facing+offset};}
  function mount(T,instance,slot){
    // Normalize actual geometry bounds, rather than relying on the source unit scale.
    const wrapper=new T.Group();wrapper.add(instance);wrapper.updateMatrixWorld(true);
@@ -167,7 +169,7 @@
    const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
    const scale=fitScale([size.x,size.y,size.z],slot.size);
    instance.position.x-=center.x;instance.position.y-=bounds.min.y;instance.position.z-=center.z;
-   wrapper.scale.setScalar(scale);wrapper.position.set(...slot.position);wrapper.rotation.y=slot.yaw||0;
+   wrapper.scale.setScalar(scale);wrapper.position.set(...slot.position);const facing=orientation(slot);wrapper.rotation.y=facing.meshYaw;wrapper.userData.facingYaw=facing.facing;
    wrapper.userData.fittedSize=[size.x*scale,size.y*scale,size.z*scale];wrapper.userData.assetId=slot.asset;wrapper.userData.station=slot.station||null;
    return wrapper;
  }
@@ -209,5 +211,5 @@
    function statusFor(station){const slot=slots.find(x=>x.station===station);return slot?{asset:slot.asset,state:slot.state,actions:stations[station]?.actions||[]}:null;}
    return {add,init,pump,info,search,statusFor,slots,loaded,failures};
  }
- const api={BASE,stations,fitScale,mount,partitionSlabs,create};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.NpcIntHabitatAssets=api;
+ const api={BASE,stations,fitScale,orientation,mount,partitionSlabs,create};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.NpcIntHabitatAssets=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
