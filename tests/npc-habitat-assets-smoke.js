@@ -24,6 +24,21 @@ async function run(){
  assert.equal(loader.info().loaded,1);assert.equal(loader.info().failed,1);assert.ok(!fallback.visible);assert.ok(badFallback.visible);assert.equal(jobs.length,3);assert.equal(jobs[2].id,"entertainment/book_01");
  jobs[2].resolve(new Group());await flush();assert.equal(loader.loaded.get("book").mesh.position.y,.52);assert.equal(loader.info().loaded,2);assert.ok(!loader.loaded.has("reward"));
  unlocked=true;loader.pump();await flush();assert.equal(jobs.length,4);jobs[3].resolve(new Group());await flush();assert.equal(loader.info().loaded,3);assert.ok(loader.search("asiento").length>0);assert.equal(loader.search("nonexistent asset").length,0);
+ // Execute the actual scene-building function with minimal rendering stand-ins.
+ const avatar=require("node:fs").readFileSync(require("node:path").join(__dirname,"../npc-avatar.js"),"utf8");
+ const build=avatar.slice(avatar.indexOf("  function buildWorld(){"),avatar.indexOf("  function clearResidentAvatars"));
+ class SceneObject{constructor(...args){this.children=[];this.position={set(){}};this.rotation={};this.scale={set(){}};this.material=args[1];}add(n){this.children.push(n);}}
+ const three=new Proxy({},{get:()=>SceneObject}),ctx={fillRect(){},fillText(){}},doc={createElement:()=>({getContext:()=>ctx})};
+ let actualTiles=[];
+ const actualA={...A,partitionSlabs(s){actualTiles=A.partitionSlabs(s);return actualTiles;}};
+ const slots=new Function("THREE","W","document","window",`let scene=new THREE.Group(),world=new W.World(),assetSlots=[],roomLights=[],labels3D=[],farmMeshes=new Map(),farmSoils=new Map(),stationMeshes=new Map(),residentMeshes=new Map(),communityMeshes=new Map(),roomLamp,roomAtlas,roomPlant,heldCup,foodDisplay;${build};buildWorld();return assetSlots;`)(three,W,doc,{NpcIntHabitatAssets:actualA});
+ assert.ok(slots.length>=50);assert.equal(new Set(slots.map(s=>s.id)).size,slots.length);
+ for(const s of slots){assert.ok(catalog.some(a=>a.id===s.asset));assert.ok(!s.support||slots.some(x=>x.id===s.support));}
+ assert.ok(actualTiles.length>0);
+ for(let j=0;j<actualTiles.length;j++)for(let k=j+1;k<actualTiles.length;k++){const a=actualTiles[j],b=actualTiles[k];assert.ok(Math.min(a.x+a.w/2,b.x+b.w/2)-Math.max(a.x-a.w/2,b.x-b.w/2)<1e-7||Math.min(a.z+a.d/2,b.z+b.d/2)-Math.max(a.z-a.d/2,b.z-b.d/2)<1e-7);}
+ const tiles=A.partitionSlabs([{x:0,z:0,w:4,d:4,color:1},{x:0,z:0,w:2,d:2,color:2}]);
+ assert.equal(tiles.reduce((s,t)=>s+t.w*t.d,0),16);assert.equal(tiles.filter(t=>t.color===2).reduce((s,t)=>s+t.w*t.d,0),4);
+ console.log("Real scene slots: "+slots.length+" unique; "+actualTiles.length+" disjoint floor tiles; catalog and support references OK");
  console.log("Catalog bindings, bounds, queue, failure fallback, accessory alignment and unlock gating OK");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
