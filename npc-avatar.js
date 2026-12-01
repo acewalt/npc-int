@@ -267,7 +267,7 @@
     const project=(id,asset,x,z,w,h,d)=>{const group=new THREE.Group();group.visible=false;scene.add(group);communityMeshes.set(id,group);decor("project-"+id,asset,x,z,w,h,d,0,group,0,()=>group.visible);return group;};
     const table=project("table","interiors/table",13.9,7.5,1.5,.8,.9);decor("community-chair-1","chairs/chair_08",12.8,7.5,.5,.95,.55,Math.PI/2,table,0,()=>table.visible);decor("community-chair-2","chairs/chair_04",15,7.5,.5,.95,.55,-Math.PI/2,table,0,()=>table.visible);
     project("library","interiors/cabinet_2",14.7,5.1,1.1,1.2,.6);project("garden","deds_others/plants_02",11.6,8,.55,.85,.55);
-    for(const id of ["nia","luma","teo"])for(const [key,asset,size] of [["water","interiors/cup",[.12,.15,.12]],["meal","foods/bread_03",[.13,.12,.12]],["book","entertainment/book_01",[.27,.07,.21]],["kitchen","electronics_kitchen/spoon_02",[.08,.25,.07]],["laundry","interiors/t_shirt",[.34,.25,.14]],["garden","bath_hygiene/watering_can_01",[.28,.28,.16]],["harvest","foods/potato_02",[.13,.12,.13]]])slot("held-"+id+"-"+key,asset,[0,-5,0],size,scene,null,()=>heldActivity(id)===key);
+    for(const id of ["nia","luma","teo"])for(const [key,asset,size] of [["water","interiors/cup",[.12,.15,.12]],["meal","electronics_kitchen/bowl",[.19,.09,.19]],["book","entertainment/book_01",[.27,.07,.21]],["kitchen","electronics_kitchen/spoon_02",[.08,.25,.07]],["laundry","interiors/t_shirt",[.34,.25,.14]],["garden","bath_hygiene/watering_can_01",[.28,.28,.16]],["harvest","interiors/storage_box_2",[.24,.18,.20]]])slot("held-"+id+"-"+key,asset,[0,-5,0],size,scene,null,()=>heldActivity(id)===key);
     heldCup=new THREE.Mesh(new THREE.CylinderGeometry(.065,.047,.12,12),new THREE.MeshStandardMaterial({color:0x77c7e8}));heldCup.visible=false;scene.add(heldCup);
     roomLamp=new THREE.Group();roomLamp.position.set(14.5,.65,-1.15);scene.add(roomLamp);roomLamp.visible=false;decor("nia-lamp","interiors/lamp",0,0,.35,.45,.35,0,roomLamp,0,()=>roomLamp.visible);
     const glow=new THREE.PointLight(0xffbf75,1.1,3);glow.position.y=.38;roomLamp.add(glow);
@@ -670,7 +670,7 @@
           if(intent.topic==="community")reply=world.communityReply();
           else if(intent.topic==="social")reply=world.socialReply();
           else if(intent.topic==="hobby")reply="Mis aficiones actuales son "+Object.entries(world.community.hobbies.nia).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({music:"música",study:"lectura",garden:"jardinería"})[k]+" "+Math.round(v*100)+"%").join(", ")+". He dedicado tiempo libre a "+world.community.activities.nia+" actividades.";
-          else if(intent.topic==="farm")reply=world.farmReply()+" "+(world.farm.lastCooked?"Último plato: "+world.farm.lastCooked+".":"Aún no hemos cocinado.");
+          else if(intent.topic==="farm")reply=world.farmReply();
           else if(intent.topic==="object"){reply=world.objectReply(intent.object);const binding=habitatAssets?.statusFor(intent.object);if(binding?.state==="ready"&&binding.actions.length)reply+=" En esta estación puedo "+binding.actions.join(" o ")+".";}
           else if(intent.topic==="perception")reply=world.visible.length?"Ahora percibo "+world.visible.map(id=>W.objects.find(o=>o.id===id).name).join(", ")+".":"No detecto ninguna estación dentro de mi campo de percepción actual.";
           else if(intent.topic==="residents")reply=world.residents.map(p=>p.name+" es "+p.role.toLowerCase()+"; nos hemos encontrado "+p.meetings+" veces y nuestra confianza es "+Math.round(p.trust*100)+"%").join(". ")+".";
