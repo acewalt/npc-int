@@ -18,11 +18,11 @@
     ]
   },
   "workbench": {
-    "asset": "interiors/table",
+    "asset": "deds_others/table_38",
     "size": [
-      0.95,
-      0.87,
-      0.55
+      1.2,
+      0.85,
+      0.7
     ],
     "shift": [
       0,
@@ -42,7 +42,7 @@
     ],
     "shift": [
       0,
-      0.72,
+      1.06,
       0
     ],
     "actions": [
@@ -83,7 +83,7 @@
     ]
   },
   "meal": {
-    "asset": "interiors/table",
+    "asset": "deds_others/table_38",
     "size": [
       1.35,
       0.78,
@@ -148,6 +148,11 @@
     ]
   }
 };
+ Object.assign(stations,{
+   wash:{asset:"bath_hygiene/washbasin_04",size:[.85,1,.55],shift:[0,0,0],actions:["asearse"]},
+   laundry:{asset:"bath_hygiene/washing_machine_03",size:[.85,1.15,.85],shift:[0,0,-.1],actions:["lavar ropa"]},
+   tv:{asset:"entertainment/tv_03",size:[.95,.75,.35],shift:[1.2,.60,-.18],actions:["ver televisión"]}
+ });
  const BASE="NIA_Biblioteca_Web_optimizada/";
  function fitScale(size,limits){
    if(!Array.isArray(size)||size.length!==3||!Array.isArray(limits)||limits.length!==3||!size.every(v=>Number.isFinite(v)&&v>=0)||!limits.every(v=>Number.isFinite(v)&&v>0))throw Error("Invalid dimensions");
@@ -163,7 +168,7 @@
    const scale=fitScale([size.x,size.y,size.z],slot.size);
    instance.position.x-=center.x;instance.position.y-=bounds.min.y;instance.position.z-=center.z;
    wrapper.scale.setScalar(scale);wrapper.position.set(...slot.position);wrapper.rotation.y=slot.yaw||0;
-   wrapper.userData.assetId=slot.asset;wrapper.userData.station=slot.station||null;
+   wrapper.userData.fittedSize=[size.x*scale,size.y*scale,size.z*scale];wrapper.userData.assetId=slot.asset;wrapper.userData.station=slot.station||null;
    return wrapper;
  }
  function create(T,library,{concurrency=2}={}){
@@ -180,9 +185,11 @@
      for(const slot of slots){
        if(active>=concurrency)break;
        if(slot.state!=="waiting"||slot.enabled&&!slot.enabled())continue;
+       if(slot.support){const base=slots.find(x=>x.id===slot.support);if(!base||base.state!=="ready"&&base.state!=="failed")continue;}
        slot.state="loading";active++;
        Promise.resolve().then(()=>library.instantiate(slot.asset)).then(instance=>{
-         const mesh=mount(T,instance,slot);slot.parent.add(mesh);
+         const position=[...slot.position];if(slot.support){const base=loaded.get(slot.support);if(base)position[1]=base.mesh.position.y+base.mesh.userData.fittedSize[1]+(slot.lift||0);}
+         const mesh=mount(T,instance,{...slot,position});slot.parent.add(mesh);
          if(slot.fallback)slot.fallback.visible=false;
          slot.state="ready";loaded.set(slot.id,{mesh,slot});
        }).catch(e=>{slot.state="failed";failures.set(slot.id,String(e?.message||e));console.warn("NIA asset",slot.asset,e);}).finally(()=>{active--;pump();});
