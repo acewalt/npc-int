@@ -198,7 +198,7 @@
     station("meal","deds_others/table_38",5,14.7,1.35,.78,.85);
     station("wash","bath_hygiene/washbasin_04",-13.3,-13,.85,1,.55);
     station("laundry","bath_hygiene/washing_machine_03",-8.6,-13.1,.85,1.15,.85);
-    station("bench","chairs/chair_08",-1.9,1.35,.62,1.05,.65);
+    station("bench","chairs/chair_08",-1.9,1.35,.62,1.05,.65,0);
     station("seat","armchair/armchair_03",9,10.2,1.1,.98,.75,Math.PI);
     station("bunk","deds_others/bed_08",14,-13.8,1.1,.8,2.1);
     station("seeds","interiors/storage_box_1",-13,4.1,.85,.7,.65);
@@ -212,7 +212,7 @@
       const sign=id==="luma"?-1:1;
       if(id!=="nia"){decor(id+"-bed",bed,x+sign*1.45,z+.75,1.1,.9,2.1);decor(id+"-desk","deds_others/table_42",x+sign*1.45,z-1.15,.76,.76,1.24);}
       decor(id+"-cabinet","interiors/cabinet_1",x-sign*1.45,z-1.65,.7,.76,.65);
-      decor(id+"-chair",chair,x+sign*.7,z-1.8,.5,.9,.53);
+      decor(id+"-chair",chair,x+sign*.7,z-1.15,.5,.9,.53,sign*Math.PI/2);
       decor(id+"-plant","interiors/plant_1",x-sign*1.7,z+1.75,.48,.75,.48);
       decor(id+"-art","interiors/painting_1",x+sign*2.36,z-.25,.52,.58,.08,Math.PI/2,scene,1.0);
       const unlock=key=>()=>world.lifeMind(id).decor.includes(key),support=id==="nia"?"station-desk":id+"-desk";
@@ -238,12 +238,12 @@
     decor("bath-paper","bath_hygiene/toilet_paper_01",-15.4,-11,.14,.14,.14,0,scene,.72);
     decor("kitchen-bowl","electronics_kitchen/bowl",-1.5,15,.25,.12,.25,0,scene,.8);
     decor("laundry-storage","interiors/cabinet_1",-7.2,-13.2,.75,.8,.7);
-    decor("library-chair","chairs/chair_04",-7.4,-7.2,.52,.95,.55);
+    decor("library-chair","chairs/chair_04",-7.4,-7.2,.52,.95,.55,0);
     decor("library-table","deds_others/table_42",-7.45,-5.65,.7,.7,.65);
     decor("workshop-storage","interiors/cabinet_2",7.5,-7.7,1.15,1.1,.62);
     decor("sensor-table","interiors/table",6,4.5,1.2,.75,.72,0,scene,0,null,"sensor");
     slot("reading-book","entertainment/book_01",[-7.45,.70,-5.65],[.25,.08,.28],scene,null,null,null,0,"library-table");
-    const water=place("fuente");cyl(water.x,.15,water.z-.8,.65,.7,.3,0x879e9a);cyl(water.x,.31,water.z-.8,.56,.56,.04,0x60b8d4);cyl(water.x,.55,water.z-.8,.08,.18,.5,0xa5b7b0);cyl(water.x,.79,water.z-.8,.2,.1,.12,0x8dd3e3);
+    const water={x:0,z:-7.3};cyl(water.x,.15,water.z,.65,.7,.3,0x879e9a);cyl(water.x,.31,water.z,.56,.56,.04,0x60b8d4);cyl(water.x,.55,water.z,.08,.18,.5,0xa5b7b0);cyl(water.x,.79,water.z,.2,.1,.12,0x8dd3e3);
     for(const o of W.objects){
       const p=place(o.place);if(o.type==="farm"){
         const soil=box(p.x,.06,p.z-.95,2.4,.12,1.6,0x755138);const plants=[];
@@ -275,7 +275,7 @@
     roomPlant=new THREE.Group();roomPlant.position.set(-6.8,0,5.4);scene.add(roomPlant);decor("garden-project-plant","interiors/plant_1",0,0,.55,.95,.55,0,roomPlant);
     for(const [id,asset,x,z,support,size] of [["nia-monitor","interiors/pc_monitor",14.5,-1.15,"station-desk",[.48,.44,.22]],["nia-keyboard","interiors/keyboard",14.25,-.85,"station-desk",[.35,.05,.15]],["luma-study-book","entertainment/book_04",-15.45,-2.35,"luma-desk",[.26,.08,.24]],["teo-study-book","entertainment/book_02",14.45,-9.65,"teo-desk",[.25,.07,.22]],["radio-record","interiors/vinyl_record",.12,7.45,"radio-stand",[.23,.04,.23]],["kitchen-jar","interiors/jar_1",-1.6,15,"kitchen-cabinet",[.14,.23,.14]],["kitchen-bottle","interiors/bottle_1",-1.34,15,"kitchen-cabinet",[.12,.25,.12]]])slot(id,asset,[x,.7,z],size,scene,null,null,null,0,support,.005);
     const tiles=window.NpcIntHabitatAssets.partitionSlabs(slabs),floorMaterials=new Map();for(const t of tiles){if(!floorMaterials.has(t.color))floorMaterials.set(t.color,new THREE.MeshStandardMaterial({color:t.color,roughness:.94}));const mesh=new THREE.Mesh(new THREE.PlaneGeometry(t.w,t.d),floorMaterials.get(t.color));mesh.rotation.x=-Math.PI/2;mesh.position.set(t.x,.027,t.z);scene.add(mesh);}
-    for(const [x,z] of [[-16,5],[-16,14],[16,14],[16,-15],[-3,-15],[3,-15],[-6,2],[6,2]]){cyl(x,.7,z,.16,.22,1.4,0x786344);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.85,1),new THREE.MeshStandardMaterial({color:0x547c48}));crown.position.set(x,1.9,z);scene.add(crown);}
+    for(const [x,z] of W.trees){cyl(x,.7,z,.16,.22,1.4,0x786344);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.85,1),new THREE.MeshStandardMaterial({color:0x547c48}));crown.position.set(x,1.9,z);scene.add(crown);}
   }
   function clearResidentAvatars(){
     for(const m of residentMeshes.values()){
@@ -294,12 +294,12 @@
   }
   // Seat coordinates are render-space contact targets, not walkable destinations.
   const seatSlots={seat:"station-seat",bench:"station-bench",meal:"dining-chair-front",tv:"club-sofa",desk:"nia-chair",book:"library-chair",hobbyStudy:"library-chair"};
-  const seatDirection={seat:Math.PI,bench:0,meal:0,tv:Math.PI/2,desk:Math.PI/2,book:Math.PI/2,hobbyStudy:Math.PI/2};
+  const seatCalibration={seat:{height:.46,back:.10},bench:{height:.46,back:.08},meal:{height:.46,back:.08},tv:{height:.47,back:.10},desk:{height:.46,back:.08},book:{height:.46,back:.08},hobbyStudy:{height:.46,back:.08}};
   function seatContact(activity){
     const entry=habitatAssets?.loaded.get(seatSlots[activity]);if(!entry)return null;
     const m=entry.mesh,sz=m.userData.fittedSize;if(!sz)return null;
-    const pos=m.getWorldPosition(new THREE.Vector3()),yaw=seatDirection[activity]||0;
-    return {x:pos.x,z:pos.z,y:pos.y+Math.min(.53,Math.max(.32,sz[1]*.46)),yaw};
+    const pos=m.getWorldPosition(new THREE.Vector3()),yaw=m.userData.facingYaw||0,cal=seatCalibration[activity],back=sz[2]*cal.back;
+    return {x:pos.x-Math.sin(yaw)*back,z:pos.z-Math.cos(yaw)*back,y:pos.y+Math.min(.53,Math.max(.32,sz[1]*cal.height)),yaw};
   }
   function interactionYaw(id,activity){
     const actor=world.socialActor(id),slot=habitatAssets?.loaded.get("station-"+activity);
@@ -363,7 +363,7 @@
       const last=m.logicalPosition||person.position,dx=person.position.x-last.x,dz=person.position.z-last.z,distance=Math.hypot(dx,dz),speed=dt>0?distance/dt:0;m.logicalPosition={...person.position};
       if(distance>.0001&&distance<.3){const heading=Math.atan2(dx,dz);m.group.rotation.y+=W.angleDelta(heading,m.group.rotation.y)*(1-Math.exp(-dt*10));}
       m.group.position.set(person.position.x,0,person.position.z);
-      const moving=person.path.length>0&&distance>.0001&&distance<.3;
+      const moving=person.path.length>0&&person.waitSince==null&&distance>.0001&&distance<.3;
       if(m.avatar){
         const act=!person.path.length?(person.activity==="hobby"?({music:"hobbyMusic",study:"hobbyStudy",garden:"hobbyGarden"})[person.hobby]:person.activity==="drink"?"water":person.activity===person.home?"bed":person.activity):null;
         const pose=activityPose(person.id,act,person.actionUntil-world.age);
@@ -432,7 +432,7 @@
     const actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;
     body.position.x=snap.position.x;body.position.z=snap.position.z;body.position.y=0;
     const conversation=world.community.conversation,partner=conversation?.actors.includes("nia")?world.socialPosition(conversation.actors.find(id=>id!=="nia")):null;
-    const seatYaw=niaPose?.seat?.yaw,objectYaw=world.task?.object?interactionYaw("nia",world.task.object.id):null;const look=partner?Math.atan2(partner.x-world.position.x,partner.z-world.position.z):Number.isFinite(seatYaw)&&world.task?.kind==="interact"?seatYaw:Number.isFinite(objectYaw)?objectYaw:attentive&&!["jump","interact"].includes(world.task?.kind)&&camera?Math.atan2(camera.position.x-body.position.x,camera.position.z-body.position.z):actualSpeed>.04?Math.atan2(deltaX,deltaZ):snap.yaw;
+    const seatYaw=niaPose?.seat?.yaw,objectYaw=world.task?.object?interactionYaw("nia",world.task.object.id):null;const look=partner?Math.atan2(partner.x-world.position.x,partner.z-world.position.z):Number.isFinite(seatYaw)?seatYaw:Number.isFinite(objectYaw)?objectYaw:attentive&&!["jump","interact"].includes(world.task?.kind)&&camera?Math.atan2(camera.position.x-body.position.x,camera.position.z-body.position.z):actualSpeed>.04?Math.atan2(deltaX,deltaZ):snap.yaw;
     body.rotation.y+=W.angleDelta(look+modelFacing,body.rotation.y)*(1-Math.exp(-dt*11));
     if(follow&&(deltaX||deltaZ)){controls.target.x+=deltaX;controls.target.z+=deltaZ;camera.position.x+=deltaX;camera.position.z+=deltaZ;}
     const task=world.task,kind=task?.kind||"";
@@ -456,7 +456,7 @@
 
     for(const e of world.drain()){if(e.type==="complete"){try{brain.remember("world",e.description,.44);}catch{} }else if(e.type==="goal-result"){try{brain.remember("world-goal",e.label+" — "+e.status+" ("+e.completedSteps+"/"+e.totalSteps+")",.55);}catch{}} }
     $("[data-goal]").textContent=snap.goal+(snap.plan?" · "+Math.min(snap.plan.cursor+1,snap.plan.steps.length)+"/"+snap.plan.steps.length:"");
-    $("[data-world-status]").textContent=(task?.object?(task.farmAction||"Usando")+" · "+task.object.name:task?W.labels[task.kind]:busy?"En conversación":"En reposo")+(task&&!task.target&&task.duration?" · "+Math.min(100,Math.round(task.elapsed/task.duration*100))+"%":"")+" · "+world.dayState().clock;
+    $("[data-world-status]").textContent=(task?.object?(task.farmAction||"Usando")+" · "+task.object.name:task?W.labels[task.kind]:busy?"En conversación":"En reposo")+(task?.waitSince!=null?" · Esperando paso":task&&!task.target&&task.duration?" · "+Math.min(100,Math.round(task.elapsed/task.duration*100))+"%":"")+" · "+world.dayState().clock;
     $("[data-energy]").textContent="Energía "+Math.round(snap.energy*100)+"% · interés social "+Math.round(snap.social*100)+"% · lugares observados "+Object.values(snap.siteMemory).filter(m=>m.observations>0).length+"/"+W.places.length+" · metas "+snap.goalHistory.filter(g=>g.status==="completed").length;
     if(now-lastPanel>=300){lastPanel=now;updatePanel(world.snapshot());scheduleDeliberation(now,available);}
     if(attentive)$("[data-world-status]").textContent="Atendiendo · "+Math.floor(snap.age)+" s de vida";
