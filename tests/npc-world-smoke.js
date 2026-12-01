@@ -163,3 +163,10 @@ assert.ok(ext.incidents.some(i=>i.status==="resolved"));assert.ok(ext.residents.
 assert.ok(ext.residents.every(r=>W.clear(r.position,r.position)));
 const restoredExt=new W.World();assert.ok(restoredExt.restore(JSON.parse(JSON.stringify(ext.save()))));assert.equal(restoredExt.missions.length,ext.missions.length);assert.equal(restoredExt.requests.water.status,"completed");assert.equal(restoredExt.residents[0].meetings,ext.residents[0].meetings);
 console.log("Contextual objects, persistent missions, incidents, residents and perception OK");
+
+assert.equal(W.intent("qué ves?").topic,"perception");
+const quiet=new W.World(()=>.1);quiet.age=100;quiet.tickHabitat(.1);assert.equal(quiet.incidents.length,0);
+quiet.objectMemory.water={uses:3,lastUsed:99,effect:.4};quiet.nextIncident=quiet.age;quiet.tickHabitat(.1);assert.equal(quiet.incidents[0].object,"water");
+assert.ok(quiet.missions.some(m=>m.incident===quiet.incidents[0].id));
+const checkAdvice=new W.World();assert.ok(checkAdvice.offerAdvice("not-a-real-goal"));checkAdvice.deliberate({available:["walk","rest"],extended:true});assert.notEqual(checkAdvice.activeGoal?.key,"not-a-real-goal");
+console.log("Wear-driven events and bounded planner advice OK");
