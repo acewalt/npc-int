@@ -119,7 +119,7 @@
     this.emit("start",{kind,source,target:target?.label||null});return true;
   }
   complete(){const t=this.task;if(!t)return;if(t.target)this.visits[t.target.id]=(this.visits[t.target.id]||0)+1;
-    if(t.object){if(t.object.farm&&(!this.farmAction(t.object.id)||t.farmAction!==this.farmAction(t.object.id)||!this.farmUse(t.object.id,this))){this.last="No pude usar "+t.object.name+": recursos o estado cambiaron";this.emit("complete",{kind:t.kind,source:t.source,description:this.last});if(this.activeGoal)this.finishGoal("failed",this.last);this.task=null;this.speed=0;this.next=this.age+.5;return;}this.useObject(t.object);this.advanceProject(t.object.id);}
+    if(t.object){if(this.farmEnabled&&t.object.id==="bed")this.needs.fatigue=clamp(this.needs.fatigue-.75,0,1);if(this.farmEnabled&&t.object.id==="bench")this.needs.fatigue=clamp(this.needs.fatigue-.28,0,1);if(t.object.farm&&(!this.farmAction(t.object.id)||t.farmAction!==this.farmAction(t.object.id)||!this.farmUse(t.object.id,this))){this.last="No pude usar "+t.object.name+": recursos o estado cambiaron";this.emit("complete",{kind:t.kind,source:t.source,description:this.last});if(this.activeGoal)this.finishGoal("failed",this.last);this.task=null;this.speed=0;this.next=this.age+.5;return;}this.useObject(t.object);this.advanceProject(t.object.id);}
     this.last=t.object?"Utilicé "+t.object.name:t.target?"Llegué a "+t.target.label:({jump:"Terminé un salto",dance:"Terminé de bailar",rest:"Terminé de descansar",observe:"Observé el entorno"})[t.kind];
     this.history.push({age:this.age,kind:t.kind,source:t.source,target:t.target?.id||null,object:t.object?.id||null});if(this.history.length>80)this.history.shift();
     this.emit("complete",{kind:t.kind,source:t.source,target:t.target?.label||null,description:this.last});
@@ -283,7 +283,7 @@
   }
   tickFarm(dt){
     this.needs.hunger=clamp(this.needs.hunger+dt*.00135,0,1);
-    this.needs.fatigue=clamp(this.needs.fatigue+dt*(this.task?.target?.id?.length?.0012:.00065),0,1);
+    this.needs.fatigue=clamp(this.needs.fatigue+dt*(this.task?.target?.id ? .0012 : .00065),0,1);
     if(this.needs.hunger>.85)this.energy=clamp(this.energy-dt*.003,0,1);
     if(this.task?.object?.type==="sleep")this.needs.fatigue=clamp(this.needs.fatigue-dt*.035,0,1);
     for(const p of this.farm.plots)if(p.stage==="growing"&&p.water>0){p.growth=clamp(p.growth+dt/75,0,1);p.water=clamp(p.water-dt/110,0,1);if(p.growth>=1)p.stage="ready";}
@@ -466,7 +466,7 @@
       add("mission:"+m.id+":"+m.stage,m.name+" · "+o.name,m.reason,1.05+(m.incident?.3:0)+.18*this.traits.curiosity-.025*Math.hypot(p.x-this.position.x,p.z-this.position.z),[...r,{kind:"interact",object:o.id}]);
     }
     if(this.farmEnabled&&available("interact"))for(const o of farmObjects){
-      const action=this.farmAction(o.id);if(!action)continue;const p=places.find(p=>p.id===o.place),r=go(p);if(!r)continue;
+      const action=this.farmAction(o.id);if(!action||this.residents.some(person=>person.activity===o.id&&o.type==="farm"))continue;const p=places.find(p=>p.id===o.place),r=go(p);if(!r)continue;
       const f=this.farm,stock=f.meals+f.produce;
       let score=o.id==="meal"?(this.needs.hunger>.42?.65+2.0*this.needs.hunger:0):o.id==="bunk"?(this.needs.fatigue>.40?.5+1.8*this.needs.fatigue:0):o.id==="seat"?(this.energy<.58?.65+1.4*(1-this.energy):0):o.id==="kitchen"?(f.meals<6?.95+.6*this.needs.hunger:0):o.id==="seeds"?.9:(stock<18||action!=="Sembrar")?1.0+(action==="Cosechar"?.5:0)+(stock<5?.65:0):0;
       if(score>0)add("farm:"+o.id+":"+action,action+" · "+o.name,"Necesidades, recursos y estado real de la granja",score-.025*Math.hypot(p.x-this.position.x,p.z-this.position.z),[...r,{kind:"interact",object:o.id}]);
