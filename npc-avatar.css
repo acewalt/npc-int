@@ -150,3 +150,5 @@ body{background:#101923;color:var(--text);font-family:system-ui,sans-serif}
 .nia-catalog{margin-top:12px;border-top:1px solid #415666;padding:10px 0}.nia-catalog input{width:100%;box-sizing:border-box;padding:8px;background:#142332;color:#edf4fa;border:1px solid #435c6e;border-radius:8px;margin-top:8px}.nia-catalog [data-assets-results] p{font-size:11px;border-bottom:1px solid #354b5b;padding:5px 0}.nia-inspector [data-assets-status]{color:#9ac9b7;font-size:11px}
 
 .nia-speed-label{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#b9ced9}.nia-speed-label select{max-width:60px;background:#203343;color:#dce8ee;border:1px solid #4b697b;border-radius:5px;padding:5px}.nia-inspector [data-crops] small{line-height:1.5}
+
+.nia-inspector [data-assets-summary]{display:block;font-size:11px;color:#9ec9b5;overflow-wrap:anywhere;max-width:100%}
