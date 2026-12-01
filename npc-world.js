@@ -1,6 +1,10 @@
 "use strict";
 (function(root){
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const GAIT=Object.freeze({walk:.82,run:1.65});
+ const approach=(v,target,maxDelta)=>v+clamp(target-v,-maxDelta,maxDelta);
+ const angleDelta=(target,current)=>Math.atan2(Math.sin(target-current),Math.cos(target-current));
+ const kinds=["walk","run","jump","dance","rest","observe"];
  const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  const places=[{id:"centro",label:"centro",x:0,z:0},{id:"jardin",label:"jardín",x:-2.3,z:-1.8},{id:"observatorio",label:"observatorio",x:2.4,z:-1.4},{id:"descanso",label:"zona de descanso",x:-1.9,z:2.2},{id:"ventana",label:"mirador",x:2.2,z:2.1}];
  const labels={idle:"En reposo",walk:"Caminando",run:"Corriendo",jump:"Saltando",dance:"Bailando",rest:"Descansando",observe:"Observando",listen:"Escuchando",talk:"Conversando"};
@@ -20,8 +24,8 @@
  }
  class World{
   constructor(random=Math.random){this.random=random;this.reset();}
-  reset(){this.age=0;this.position={x:0,z:0};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;}
-  snapshot(){return {age:this.age,position:{...this.position},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
+  reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;}
+  snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
   emit(type,data){this.events.push({type,age:this.age,...data});}
   drain(){return this.events.splice(0);}
   pickTarget(id){if(id)return places.find(p=>p.id===id);
@@ -32,6 +36,7 @@
     if((kind==="walk"||kind==="run")&&!target)return false;
     if(!planned&&this.activeGoal)this.finishGoal("interrupted","Actividad alternativa");
     if(this.task)this.emit("interrupted",{kind:this.task.kind,source:this.task.source});
+    if(!target)this.speed=0;
     this.task={kind,source,target,planned,elapsed:0,initialEnergy:this.energy,duration:{jump:2,dance:6,rest:7,observe:4}[kind]||0};
     this.goal=target?"Llegar a "+target.label:({jump:"Probar un salto",dance:"Moverme al ritmo",rest:"Recuperar energía",observe:"Examinar el entorno"})[kind];
     this.emit("start",{kind,source,target:target?.label||null});return true;
@@ -48,28 +53,80 @@
       this.activeGoal.cursor++;
       if(this.activeGoal.cursor>=this.activeGoal.steps.length)this.finishGoal("completed","Plan ejecutado");
     }
-    this.task=null;this.goal="Elegir mi próxima actividad";this.next=this.age+.5+this.random()*1.3;}
+    this.task=null;this.speed=0;this.goal="Elegir mi próxima actividad";this.next=this.age+.5+this.random()*1.3;}
   step(dt,context={}){
     dt=clamp(Number(dt)||0,0,.25);if(!dt)return this.snapshot();
     this.age+=dt;this.curiosity=clamp(this.curiosity+dt*.007,0,1);this.social=clamp(this.social+dt*.003,0,1);
     if(this.task){const t=this.task;
       t.elapsed+=dt;
       if(t.target){
-        const dx=t.target.x-this.position.x,dz=t.target.z-this.position.z,d=Math.hypot(dx,dz),speed=t.kind==="run"?1.65:.82,move=Math.min(d,speed*dt);
+        const dx=t.target.x-this.position.x,dz=t.target.z-this.position.z,d=Math.hypot(dx,dz);
+        const maxSpeed=this.gait[t.kind], accel=t.kind==="run"?3.2:2.0, brake=3.5;
+        const heading=d>1e-6?Math.atan2(dx,dz):this.yaw;
+        this.yaw+=clamp(angleDelta(heading,this.yaw),-dt*5.5,dt*5.5);
+        this.yaw=angleDelta(this.yaw,0);
+        const alignment=Math.max(0,Math.cos(angleDelta(heading,this.yaw)));
+        const desired=Math.min(maxSpeed,Math.sqrt(2*brake*d))*alignment;
+        this.speed=approach(this.speed,desired,(desired<this.speed?brake:accel)*dt);
+        // Turn in place if facing away; the authored gait is already in place.
+        const move=Math.min(d,this.speed*dt*alignment);
         if(d>1e-6){this.position.x+=dx/d*move;this.position.z+=dz/d*move;}
-        this.energy=clamp(this.energy-dt*(t.kind==="run"?.025:.009),0,1);
-        if(d<=move+.001){this.curiosity=clamp(this.curiosity-.18,0,1);this.complete();}
+        this.energy=clamp(this.energy-dt*(.003+(t.kind==="run"?.022:.006)*this.speed/maxSpeed),0,1);
+        if(d<=move+.001){this.position={x:t.target.x,z:t.target.z};this.curiosity=clamp(this.curiosity-.18,0,1);this.complete();}
       }else{
         this.energy=clamp(this.energy+dt*(t.kind==="rest"?.045:t.kind==="observe"?.009:-.015),0,1);
         if(t.elapsed>=t.duration)this.complete();
       }
     }else{
+      this.speed=0;
       this.energy=clamp(this.energy+dt*.008,0,1);
       if(context.autonomous!==false&&this.age>=this.next){
         this.deliberate(context);
       }
     }
     return this.snapshot();
+  }
+  setGait(kind,speed){
+    if(!Object.hasOwn(GAIT,kind)||!Number.isFinite(speed)||speed<.25||speed>4)return false;
+    this.gait[kind]=speed;return true;
+  }
+  save(){
+    return {version:1,...this.snapshot(),history:this.history.map(h=>({...h})),recent:[...this.recent],goalSerial:this.goalSerial};
+  }
+  restore(data){
+    if(!data||data.version!==1||!Number.isFinite(data.age)||data.age<0||!Number.isFinite(data.position?.x)||!Number.isFinite(data.position?.z))return false;
+    const n=(v,lo,hi,fallback=0)=>Number.isFinite(v)?clamp(v,lo,hi):fallback;
+    const str=(v,f="")=>typeof v==="string"?v.slice(0,300):f;
+    const count=v=>Math.floor(n(v,0,1e9));
+    const place=id=>places.some(p=>p.id===id);
+    const allowed=k=>kinds.includes(k);
+    this.reset();
+    this.age=n(data.age,0,1e12);this.next=this.age+.5;
+    this.position={x:n(data.position.x,-3.8,3.8),z:n(data.position.z,-3.8,3.8)};
+    this.yaw=angleDelta(n(data.yaw,-100,100),0);
+    this.energy=n(data.energy,0,1,.88);this.curiosity=n(data.curiosity,0,1,.68);this.social=n(data.social,0,1,.48);
+    for(const k of kinds)this.preferences[k]=n(data.preferences?.[k],.12,.95,this.preferences[k]);
+    for(const k of Object.keys(GAIT))this.setGait(k,data.gait?.[k]);
+    this.last=str(data.last,this.last);
+    this.goal="Retomar mi vida";
+    this.goalSerial=count(data.goalSerial);
+    for(const p of places){
+      const v=data.siteMemory?.[p.id];
+      if(Number.isFinite(data.visits?.[p.id]))this.visits[p.id]=count(data.visits[p.id]);
+      if(v&&typeof v==="object")this.siteMemory[p.id]={arrivals:count(v.arrivals),observations:count(v.observations),lastSeen:n(v.lastSeen,0,this.age),meanTravelCost:n(v.meanTravelCost,-1,1),meanRestGain:n(v.meanRestGain,-1,1),rests:count(v.rests)};
+    }
+    for(const k of kinds){const v=data.actionMemory?.[k];if(v&&typeof v==="object")this.actionMemory[k]={count:count(v.count),meanCost:n(v.meanCost,-1,1),meanDuration:n(v.meanDuration,0,1e5)};}
+    this.history=(Array.isArray(data.history)?data.history:[]).slice(-80).filter(h=>h&&allowed(h.kind)).map(h=>({age:n(h.age,0,this.age),kind:h.kind,source:h.source==="user"?"user":"auto",target:place(h.target)?h.target:null}));
+    this.recent=(Array.isArray(data.recent)?data.recent:[]).filter(allowed).slice(-5);
+    this.goalLog=(Array.isArray(data.goalHistory)?data.goalHistory:[]).slice(-60).filter(g=>g&&typeof g.key==="string"&&["completed","interrupted","failed"].includes(g.status)).map(g=>({id:count(g.id),key:str(g.key),label:str(g.label),status:g.status,reason:str(g.reason),completedSteps:count(g.completedSteps),totalSteps:count(g.totalSteps),age:n(g.age,0,this.age),energyChange:n(g.energyChange,-1,1),...(Array.isArray(g.evidence)?{evidence:g.evidence.slice(0,2).filter(e=>e&&place(e.place)).map(e=>({place:e.place,observations:count(e.observations),arrivals:count(e.arrivals),meanTravelCost:n(e.meanTravelCost,-1,1)}))}:{})}));
+    this.goalSerial=Math.max(this.goalSerial,...this.goalLog.map(g=>g.id));
+    const p=data.plan;
+    if(p&&typeof p.key==="string"&&Array.isArray(p.steps)&&p.steps.length>0&&p.steps.length<=8&&Number.isInteger(p.cursor)&&p.cursor>=0&&p.cursor<p.steps.length&&p.steps.every(s=>s&&allowed(s.kind)&&(!s.target||(["walk","run"].includes(s.kind)&&place(s.target))))){
+      this.activeGoal={id:count(p.id),key:str(p.key),label:str(p.label),reason:str(p.reason),score:n(p.score,-10,10),steps:p.steps.map(s=>({kind:s.kind,...(s.target?{target:s.target}:{})})),cursor:p.cursor,created:n(p.created,0,this.age),initialEnergy:n(p.initialEnergy,0,1,this.energy)};
+      this.goalSerial=Math.max(this.goalSerial,this.activeGoal.id);
+    }
+    // Resume the unfinished plan step from the saved location, not a fictitious completed action.
+    this.emit("resumed",{age:this.age});return true;
   }
   nearby(){return places.find(p=>Math.hypot(p.x-this.position.x,p.z-this.position.z)<.18)||null;}
   recordOutcome(t){
@@ -192,7 +249,7 @@
   commitment(){
     if(!this.task)return 0;
     const t=this.task;
-    const remaining=t.target?Math.hypot(t.target.x-this.position.x,t.target.z-this.position.z)/(t.kind==="run"?1.65:.82):Math.max(0,t.duration-t.elapsed);
+    const remaining=t.target?Math.hypot(t.target.x-this.position.x,t.target.z-this.position.z)/this.gait[t.kind]:Math.max(0,t.duration-t.elapsed);
     return clamp(.35+(this.activeGoal?.steps.length>1?.08:0)+.22*this.preferences[t.kind]+(remaining<1.5?.23:0)+(t.kind==="rest"&&this.energy<.35?.28:0),0,1);
   }
   consider(kind="talk",context={}){
@@ -212,6 +269,6 @@
  }
  function pageText(text,limit=150){const words=String(text||"").trim().split(/\s+/).filter(Boolean),out=[];let page="";for(let word of words){while(word.length>limit){if(page){out.push(page);page="";}out.push(word.slice(0,limit));word=word.slice(limit);}if(!word)continue;if(page&&page.length+word.length+1>limit){out.push(page);page="";}page+=(page?" ":"")+word;}if(page)out.push(page);return out;}
  function smooth(current,target,dt,k=9){return current+(target-current)*(1-Math.exp(-k*Math.max(0,dt)));}
- const api={World,intent,places,labels,pageText,smooth};
+ const api={World,intent,places,labels,pageText,smooth,GAIT,angleDelta};
  if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.NpcIntWorld=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
