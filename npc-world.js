@@ -69,8 +69,9 @@
  }
  class World{
   constructor(random=Math.random){this.random=random;this.reset();}
-  reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;this.needs={thirst:.24,boredom:.25,knowledge:.5,purpose:.45};this.objectMemory={};this.inventory={notes:0,parts:0};this.journal=[];this.contact=null;this.preferences.interact=.65;this.projects=Object.fromEntries(projects.map(p=>[p.id,{stage:0,readyAt:0,completedAt:null}]));this.achievements=[];this.episodes=[];this.turnSerial=0;this.goalCounts={};this.reflection="Todavía estoy descubriendo este lugar.";this.lastReflection=0;this.identity={purpose:"Entender mi entorno y construir algo propio"};}
-  snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},needs:{...this.needs},projects:this.projectSummary(),projectState:Object.fromEntries(Object.entries(this.projects).map(([k,v])=>[k,{...v}])),achievements:this.achievements.map(x=>({...x})),episodes:this.episodes.map(x=>({...x})),reflection:this.reflection,lastReflection:this.lastReflection,identity:{...this.identity},goalCounts:{...this.goalCounts},objectMemory:Object.fromEntries(Object.entries(this.objectMemory).map(([k,v])=>[k,{...v}])),inventory:{...this.inventory},journal:this.journal.map(x=>({...x})),contact:this.contact?{...this.contact}:null,object:this.task?.object?.id||null,route:this.task?.path?.map(p=>({...p}))||[],energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
+  reset(){this.age=0;this.position={x:0,z:0};this.yaw=0;this.speed=0;this.gait={...GAIT};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;this.needs={thirst:.24,boredom:.25,knowledge:.5,purpose:.45};this.objectMemory={};this.inventory={notes:0,parts:0};this.journal=[];this.contact=null;this.preferences.interact=.65;this.projects=Object.fromEntries(projects.map(p=>[p.id,{stage:0,readyAt:0,completedAt:null}]));this.achievements=[];this.episodes=[];this.turnSerial=0;this.goalCounts={};this.reflection="Todavía estoy descubriendo este lugar.";this.quietTime=0;this.lastReflection=0;this.identity={purpose:"Entender mi entorno y construir algo propio"};}
+  snapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,gait:{...this.gait},needs:{...this.needs},projects:this.projectSummary(),projectState:Object.fromEntries(Object.entries(this.projects).map(([k,v])=>[k,{...v}])),achievements:this.achievements.map(x=>({...x})),episodes:this.episodes.map(x=>({...x})),reflection:this.reflection,lastReflection:this.lastReflection,quietTime:this.quietTime,identity:{...this.identity},goalCounts:{...this.goalCounts},objectMemory:Object.fromEntries(Object.entries(this.objectMemory).map(([k,v])=>[k,{...v}])),inventory:{...this.inventory},journal:this.journal.map(x=>({...x})),contact:this.contact?{...this.contact}:null,object:this.task?.object?.id||null,route:this.task?.path?.map(p=>({...p}))||[],energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
+  frameSnapshot(){return {age:this.age,position:{...this.position},yaw:this.yaw,speed:this.speed,energy:this.energy,social:this.social,goal:this.activeGoal?.label||this.goal,plan:this.activeGoal,siteMemory:this.siteMemory,goalHistory:this.goalLog,activity:this.task?.kind||"idle",target:this.task?.target?.label||null};}
   emit(type,data){this.events.push({type,age:this.age,...data});if(this.events.length>128)this.events.shift();if(["goal-created","goal-result","object-used","contact","milestone","reflection"].includes(type)){this.journal.push({type,age:this.age,text:data.label||data.description||data.reason||type});if(this.journal.length>100)this.journal.shift();}}
   drain(){return this.events.splice(0);}
   pickTarget(id){if(id)return places.find(p=>p.id===id);
@@ -105,10 +106,10 @@
     }
     this.task=null;this.speed=0;this.goal="Elegir mi próxima actividad";this.next=this.age+.5+this.random()*1.3;}
   step(dt,context={}){
-    dt=clamp(Number(dt)||0,0,.25);if(!dt)return this.snapshot();
-    this.age+=dt;
+    dt=clamp(Number(dt)||0,0,.25);const view=()=>context.compact?this.frameSnapshot():this.snapshot();if(!dt)return view();
+    this.age+=dt;if(!this.task&&!this.activeGoal)this.quietTime+=dt;
     for(const [k,r] of Object.entries({thirst:.0018,boredom:.0026,knowledge:.0012,purpose:.0015}))this.needs[k]=clamp(this.needs[k]+dt*r,0,1);
-    if(context.attentive&&(!this.task||!["jump","interact"].includes(this.task.kind))){this.speed=0;return this.snapshot();}
+    if(context.attentive&&(!this.task||!["jump","interact"].includes(this.task.kind))){this.speed=0;return view();}
     this.curiosity=clamp(this.curiosity+dt*.007,0,1);this.social=clamp(this.social+dt*.003,0,1);
     if(this.task){const t=this.task;
       t.elapsed+=dt;
@@ -138,7 +139,7 @@
         this.deliberate(context);
       }
     }
-    return this.snapshot();
+    return view();
   }
   setGait(kind,speed){
     if(!Object.hasOwn(GAIT,kind)||!Number.isFinite(speed)||speed<.25||speed>4)return false;
@@ -172,7 +173,7 @@
     this.episodes=(Array.isArray(data.episodes)?data.episodes:[]).slice(-160).filter(e=>e&&typeof e.text==="string").map(e=>({id:count(e.id),age:n(e.age,0,this.age),text:str(e.text),reply:str(e.reply),status:["received","answered","deferred","failed"].includes(e.status)?e.status:"received"}));
     this.turnSerial=Math.max(this.turnSerial,...this.episodes.map(e=>e.id));
     this.goalCounts=Object.fromEntries(Object.entries(data.goalCounts||{}).filter(([k,v])=>typeof k==="string"&&k.length<=100&&Number.isFinite(v)).slice(0,512).map(([k,v])=>[k,count(v)]));
-    this.reflection=str(data.reflection,this.reflection);this.lastReflection=n(data.lastReflection,0,this.age);
+    this.reflection=str(data.reflection,this.reflection);this.lastReflection=n(data.lastReflection,0,this.age);this.quietTime=n(data.quietTime,0,this.age);
     this.last=str(data.last,this.last);
     this.goal="Retomar mi vida";
     this.goalSerial=count(data.goalSerial);
@@ -272,6 +273,7 @@
     const available=k=>k==="interact"?!!context.available?.includes(k):!context.available||context.available.includes(k);
     const move=available("walk")?"walk":available("run")?"run":null;
     const current=this.nearby(), out=[], risk=clamp(Number(context.drives?.amenaza)||0,0,1);
+    const settled=available("interact")&&this.achievements.length===projects.length;
     const recent=this.goalLog.slice(-6);
     const add=(key,label,reason,score,steps)=>{
       if(!steps.length||steps.some(s=>!available(s.kind)))return;
@@ -288,18 +290,18 @@
       if(!route)continue;
       const distance=Math.hypot(p.x-this.position.x,p.z-this.position.z);
       const observed=m?.observations||0;
-      if(available("observe"))add("inspect:"+p.id,(observed?"Volver a examinar ":"Conocer ")+p.label,
+      if(available("observe")&&(!settled||!observed))add("inspect:"+p.id,(observed?"Volver a examinar ":"Conocer ")+p.label,
         observed?"Contrastar con una experiencia anterior":"Lugar todavía no examinado",
         .45+.45*this.curiosity+(observed?Math.min(.30,(this.age-m.lastSeen)/180):.42)-.055*distance-.15*risk,
         [...route,{kind:"observe"}]);
-      if(available("rest")&&this.energy<.73)add("rest:"+p.id,"Recuperarme en "+p.label,
+      if(available("rest")&&this.energy<(settled?.46:.73))add("rest:"+p.id,"Recuperarme en "+p.label,
         "Necesidad de energía y coste de desplazamiento",
         .25+1.5*(1-this.energy)+.30*(m?.meanRestGain||0)-.15*distance+.3*risk,[...route,{kind:"rest"}]);
     }
     if(available("interact"))for(const o of objects){
       const p=places.find(p=>p.id===o.place),r=go(p);if(!r)continue;
       const urgency=o.need==="energy"?1-this.energy:this.needs[o.need],m=this.objectMemory[o.id];
-      if(m&&urgency<.35)continue;
+      if(m&&urgency<(settled?.65:.35))continue;
       if(o.id==="bed"&&this.energy>.55)continue;
       const distance=Math.hypot(p.x-this.position.x,p.z-this.position.z);
       add("use:"+o.id,"Usar "+o.name,m?"Satisfacer una necesidad mediante experiencia conocida":"Descubrir la función de un objeto",
@@ -314,7 +316,7 @@
     }
     // An experiment is generated by combining reachable places with previous outcomes.
     const known=places.filter(p=>(this.siteMemory[p.id]?.observations||0)>0);
-    if(move&&available("observe")&&this.energy>.55){
+    if(!settled&&move&&available("observe")&&this.energy>.55){
       for(const a of known)for(const b of known){
         if(a.id===b.id)continue;
         const route=go(a);
@@ -325,9 +327,10 @@
           [...route,{kind:"observe"},{kind:move,target:b.id},{kind:"observe"}]);
       }
     }
-    if(available("rest"))add("recover","Recuperar energía aquí","Energía disponible",.18+1.6*(1-this.energy)+.45*risk,[{kind:"rest"}]);
+    if(available("rest")&&(!settled||this.energy<.46))add("recover","Recuperar energía aquí","Energía disponible",.18+1.6*(1-this.energy)+.45*risk,[{kind:"rest"}]);
+    if(settled&&move&&this.energy>.45&&this.nearby()?.id!=="cuarto"&&Math.hypot(this.position.x-6.7,this.position.z)>.5&&Object.values(this.needs).every(v=>v<.6))add("home","Volver a mi cuarto","He terminado mis proyectos; quiero un lugar propio para descansar",.36,[{kind:move,target:"cuarto"}]);
     for(const k of ["dance","jump","run"]){
-      if(!available(k)||this.energy<.55)continue;
+      if(!available(k)||this.energy<.55||settled)continue;
       const stat=this.actionMemory[k];
       add("practice:"+k,"Experimentar: "+labels[k].toLowerCase(),stat?"Repetir una habilidad y comprobar su coste":"Probar una capacidad todavía poco conocida",
         .42+.25*this.preferences[k]+(stat?.count?0:.20)-.5*Math.max(0,stat?.meanCost||0)-.25*risk,
@@ -347,7 +350,7 @@
       const choices=this.proposeGoals(context);
       const urgent=(this.energy<.30||risk>.85)&&available("rest");
       const best=urgent?{key:"recover",label:"Recuperar energía aquí",reason:"Necesidad urgente",score:2,steps:[{kind:"rest"}]}:choices[0];
-      if(!urgent&&this.achievements.length===projects.length&&this.energy>.7&&Object.values(this.needs).every(v=>v<.48)&&this.age-this.lastReflection>45){this.lastReflection=this.age;this.reflection="Mis proyectos están terminados. Puedo descansar sin buscar otra tarea inmediatamente.";this.emit("reflection",{description:this.reflection});this.next=this.age+12;return;}
+      if(!urgent&&!best&&available("interact")&&this.achievements.length===projects.length){this.goal="Tiempo libre";if(this.age-this.lastReflection>90){this.lastReflection=this.age;this.reflection="Mis proyectos están terminados. No necesito inventarme otra tarea ahora; esperaré hasta que cambie algo.";this.emit("reflection",{description:this.reflection});}this.next=this.age+8;return;}
       if(best){
         this.activeGoal={...best,id:++this.goalSerial,cursor:0,created:this.age,initialEnergy:this.energy};
         this.emit("goal-created",{id:this.goalSerial,label:best.label,reason:best.reason,steps:best.steps.map(s=>({...s}))});
