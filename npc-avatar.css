@@ -115,3 +115,28 @@ body{background:#101923;color:var(--text);font-family:system-ui,sans-serif}
 @media(max-width:760px){.npc-workspace.inspect-mode{grid-template-rows:minmax(145px,47%) minmax(0,1fr)}.npc-workspace.inspect-mode .nia-conversation{display:none}.npc-workspace.inspect-mode .nia-inspector{display:block;grid-column:1;grid-row:2}.nia-inspector section{overflow:visible}.nia-tabs{flex-direction:row}.nia-meters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .nia-inspect-toggle{display:none}@media(max-width:760px){.nia-inspect-toggle{display:inline-block}}
+
+/* Personal life and phone-first navigation */
+.nia-tabs{flex-wrap:wrap}.nia-tabs button{min-width:64px}
+.nia-project{display:grid;gap:7px;padding:11px 0;border-bottom:1px solid #385061}.nia-project progress{width:100%;height:8px;accent-color:#78d8bd}.nia-project small{color:#a7bdca}
+.nia-inspector [hidden]{display:none!important}
+@media(max-width:760px){
+ .terminal-shell{grid-template-rows:48px minmax(0,1fr) auto}
+ .terminal-topbar{gap:6px;overflow:hidden;padding-inline:8px}
+ .terminal-topbar .brand{flex-shrink:0}.terminal-topbar .path,.terminal-topbar .status,.terminal-topbar .companion-forget-button{display:none}
+ .terminal-topbar .topbar-actions{min-width:0;gap:5px}.terminal-topbar .qwen-toggle-button,.terminal-topbar .copy-chat-button{max-width:145px;white-space:nowrap;overflow:hidden;font-size:10px}
+ .npc-workspace,.npc-workspace.inspect-mode{grid-template-rows:minmax(125px,42%) minmax(0,1fr)}
+ .npc-avatar-head{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;gap:5px;min-height:38px}
+ .npc-avatar-head>*{flex-shrink:0;white-space:nowrap}.npc-avatar-head .npc-avatar-status{display:none}
+ .npc-avatar-head button,.npc-avatar-upload{min-height:32px;padding:6px 9px}
+ .nia-inspect-toggle{order:-1}
+ .npc-world-hud{bottom:5px;left:5px;max-width:calc(100% - 10px);padding:5px 8px;gap:1px}
+ .npc-world-hud [data-energy]{display:none}
+ .npc-avatar-stage .npc-minimap{width:58px;height:58px}
+ .npc-avatar-bubble{font-size:12px;line-height:1.25;height:auto;min-height:58px;max-height:110px;width:min(220px,82%);overflow:hidden;padding:8px 10px}
+ .nia-conversation .terminal{padding:10px 8px}.nia-chat-head{font-size:11px}
+ .nia-tabs{position:sticky;top:0;background:#182633;z-index:1}.nia-tabs button{min-height:36px}
+ .prompt-row{padding:7px 10px}.prompt-row input{height:42px}
+ .hint{display:none}
+}
+@media(max-height:500px) and (max-width:760px){.npc-workspace,.npc-workspace.inspect-mode{grid-template-rows:minmax(90px,35%) minmax(0,1fr)}.npc-avatar-stage .npc-minimap,.npc-world-hud{display:none}.npc-animation-panel{display:none}}
