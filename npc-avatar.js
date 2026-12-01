@@ -196,7 +196,7 @@
     const before={...world.position}, busy=now<waitingUntil||now<speechUntil;
     let drives={};try{drives=brain.drives||{}}catch{}
     const available=availableActions(), attentive=now<attentionUntil;
-    const snap=world.step(dt,{compact:true,busy,attentive,autonomous:worldOn||world.activeGoal?.reason==="Solicitud del jugador",drives,available});
+    const snap=world.step(dt,{compact:true,extended:true,busy,attentive,autonomous:worldOn||world.activeGoal?.reason==="Solicitud del jugador",drives,available});
     if(world.task?.kind==="jump"&&world.task.elapsed===0){const clip=policy.chooseExact(clips,"jump");if(clip)world.task.duration=Math.max(.1,clip.duration);}
     const deltaX=snap.position.x-before.x,deltaZ=snap.position.z-before.z;
     const actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;
@@ -420,14 +420,19 @@
     const originalSend=send;
     async function processTurn(text,id){
       activeTurn={id,answered:false};replyPending=true;waitingUntil=performance.now()+90000;
-      const intent=W.intent(text), affinity=brain.relationshipModel?.trust??brain.relation?.trust??0;
+      const intent=world.interpret(text), affinity=brain.relationshipModel?.trust??brain.relation?.trust??0;
       // Attention is negotiable, but direct messages are never silently discarded.
       world.acknowledge(text,{drives:brain.drives,affinity,query:!!intent?.query,override:!!intent?.query});
       if(intent){
         markHumanActivity();print("user",brain.relation.name+">",text);
         let reply;
         if(intent.query){
-          if(intent.topic==="purpose"){const plans=world.projectSummary();reply="Mi propósito es "+world.identity.purpose.toLowerCase()+". "+plans.map(p=>p.done?p.name+": terminado":p.name+": "+p.stage+"/"+p.total+", siguiente paso: "+p.next).join(". ")+". "+world.reflection;}
+          if(intent.topic==="object")reply=world.objectReply(intent.object);
+          else if(intent.topic==="perception")reply=world.visible.length?"Ahora percibo "+world.visible.map(id=>W.objects.find(o=>o.id===id).name).join(", ")+".":"No detecto ninguna estación dentro de mi campo de percepción actual.";
+          else if(intent.topic==="residents")reply=world.residents.map(p=>p.name+" es "+p.role.toLowerCase()+"; nos hemos encontrado "+p.meetings+" veces y nuestra confianza es "+Math.round(p.trust*100)+"%").join(". ")+".";
+          else if(intent.topic==="events")reply=world.incidents.length?world.incidents.slice(-3).map(i=>W.objects.find(o=>o.id===i.object).name+" está "+(i.status==="open"?"averiada":"reparada")).join(". "):"No he registrado ninguna avería todavía.";
+          else if(intent.topic==="personality")reply="Mis experiencias cambian mis tendencias: cooperación "+Math.round(world.traits.cooperation*100)+"%, paciencia "+Math.round(world.traits.patience*100)+"%, confianza "+Math.round(world.traits.confidence*100)+"%.";
+          else if(intent.topic==="purpose"){const plans=world.projectSummary();reply="Mi propósito es "+world.identity.purpose.toLowerCase()+". "+plans.map(p=>p.done?p.name+": terminado":p.name+": "+p.stage+"/"+p.total+", siguiente paso: "+p.next).join(". ")+". "+world.reflection;}
           else if(intent.topic==="memory"){const records=world.recall(text);reply=records.length?"Recuerdo estos mensajes tuyos: "+records.map(e=>"«"+e.text+"»").join("; ")+".":"No encuentro un recuerdo previo relacionado con eso.";}
           else if(intent.topic==="map")reply="Hay "+W.places.length+" zonas, incluido mi cuarto con cama y escritorio. He observado "+Object.values(world.siteMemory).filter(m=>m.observations>0).length+".";
           else if(intent.topic==="learning")reply=world.findings.length?world.findings.slice(-2).map(f=>f.conclusion).join(" ")+" "+world.reflection:"Tengo "+world.inventory.notes+" registros y "+world.inventory.parts+" piezas. "+world.reflection;
@@ -464,6 +469,7 @@
   observer.takeRecords();saveLife();
   print=function(kind,prefix,text){
     if(kind==="initiative"&&(activeTurn||replyPending||queued||(world.task&&world.commitment()>.48))&&!/peligro|amenaza|auxilio/i.test(String(text)))return;
+    if(kind==="npc"&&activeTurn?.answered)return;
     if(kind==="npc"&&activeTurn&&!activeTurn.answered){world.answer(activeTurn.id,text,activeTurn.failed?"failed":"answered");activeTurn.answered=true;}
     return previousPrint(kind,prefix,text);
   };
