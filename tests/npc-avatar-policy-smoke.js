@@ -1,0 +1,16 @@
+"use strict";
+const assert=require("node:assert/strict");
+const p=require("../npc-avatar-policy.js");
+const clips=["Idle_(1)","Talking_(1)","Talking_(2)","Agreeing","Standing_Greeting","Shaking_Head_No","Sitting_Clap","Happy_Idle","Zombie_Death"].map(name=>({name}));
+assert.equal(p.classify("Hola, ¿cómo estás?"),"greeting");
+assert.equal(p.classify("No estoy de acuerdo."),"disagree");
+assert.equal(p.classify("Sí, correcto."),"agree");
+assert.equal(p.classify("Te escucho","triste"),"sad");
+assert.equal(p.choose(clips,"idle",()=>0).name,"Idle_(1)");
+assert.equal(p.choose(clips,"talking",()=>.99).name,"Talking_(2)");
+assert.equal(p.choose(clips,"agree",()=>0).name,"Agreeing");
+assert.equal(p.choose(clips,"happy",()=>0).name,"Happy_Idle");
+assert.equal(p.choose([{name:"Zombie_Death"}],"idle"),null);
+assert.match(p.category("Sitting_Clap"),/sit/);
+assert.equal(p.category("Zombie_Death"),"death");
+console.log("NPC avatar policy smoke OK");

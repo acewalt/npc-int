@@ -1,0 +1,35 @@
+/* NIA body: isolated from the cognitive terminal. */
+.npc-workspace{display:grid;grid-template-columns:minmax(300px,42%) minmax(0,1fr);min-height:0;min-width:0}
+#npc-avatar{min-width:0;min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line);background:#080e0c;overflow:auto}
+#npc-avatar *{box-sizing:border-box}
+.npc-avatar-head,.npc-avatar-controls,.npc-avatar-info{padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.npc-avatar-head{justify-content:space-between;border-bottom:1px solid #163023}
+.npc-avatar-head strong{font-size:12px;color:#70ff9f;letter-spacing:.1em}
+.npc-avatar-status,.npc-avatar-info{font-size:11px;color:#a2b9ab;overflow-wrap:anywhere}
+.npc-avatar-status{flex-basis:100%}
+.npc-avatar-stage{position:relative;flex:1 0 180px;min-height:180px;overflow:hidden;background:#101918}
+.npc-avatar-stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.npc-avatar-placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:18px;color:#a2b9ab;pointer-events:none;font-size:12px}
+.npc-avatar-placeholder[hidden],.npc-avatar-bubble[hidden],#npc-avatar [hidden]{display:none!important}
+.npc-avatar-bubble{position:absolute;z-index:2;max-width:min(85%,280px);max-height:45%;overflow:auto;transform:translate(-50%,-100%);background:#e4f6eb;color:#10261a;padding:10px 12px;border-radius:10px;border:1px solid #85ab97;box-shadow:0 6px 22px #0006;font:12px/1.45 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+.npc-avatar-bubble::after{content:"";position:absolute;bottom:-5px;left:50%;height:8px;width:8px;transform:translateX(-50%) rotate(45deg);background:#e4f6eb}
+.npc-avatar-controls{border-top:1px solid #163023;flex-shrink:0}
+.npc-avatar-controls button,.npc-avatar-head button,.npc-avatar-controls input,.npc-avatar-controls select,.npc-avatar-upload{color:#d7f7e4;background:#112119;border:1px solid #294c37;border-radius:5px;padding:7px;font:11px inherit;min-width:0}
+.npc-avatar-controls button,.npc-avatar-head button,.npc-avatar-upload{cursor:pointer;font-size:11px}
+.npc-avatar-controls button:disabled{opacity:.45;cursor:default}
+.npc-avatar-controls button[aria-pressed="true"]{border-color:#70ff9f;color:#70ff9f}
+.npc-avatar-controls input[type="search"],.npc-avatar-controls select{flex:1 1 100%;font:12px inherit}
+.npc-avatar-controls input[type="range"]{flex:1;min-width:60px;padding:0;accent-color:#70ff9f}
+.npc-avatar-info{padding-top:0;padding-bottom:10px;min-height:24px}
+.npc-avatar-upload:focus-within{outline:2px solid #70ff9f}
+.npc-avatar-upload input{width:1px;height:1px;position:absolute;opacity:0}
+@media(max-width:760px){
+  .npc-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,48%) minmax(0,1fr)}
+  #npc-avatar{border-right:0;border-bottom:1px solid var(--line)}
+  .npc-avatar-stage{min-height:110px;flex-basis:110px}
+  .npc-avatar-head,.npc-avatar-controls{padding:6px 8px;gap:5px}
+  .npc-avatar-info{padding:3px 8px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .npc-workspace{grid-template-columns:minmax(230px,38%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+}
