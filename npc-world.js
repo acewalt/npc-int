@@ -21,7 +21,7 @@
  class World{
   constructor(random=Math.random){this.random=random;this.reset();}
   reset(){this.age=0;this.position={x:0,z:0};this.energy=.88;this.curiosity=.68;this.visits={};this.history=[];this.task=null;this.next=1.7;this.goal="Reconocer el entorno";this.last="Inicio de la vida en el entorno";this.events=[];this.preferences={walk:.55,rest:.45,observe:.55,dance:.42,jump:.34,run:.35};this.social=.48;this.lastSocial=-30;this.lastDecision=null;this.lastEncounter=null;this.recent=[];this.activeGoal=null;this.goalLog=[];this.siteMemory={};this.actionMemory={};this.goalSerial=0;}
-  snapshot(){return {age:this.age,position:{...this.position},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
+  snapshot(){return {age:this.age,position:{...this.position},energy:this.energy,curiosity:this.curiosity,visits:{...this.visits},goal:this.activeGoal?.label||this.goal,plan:this.activeGoal?{...this.activeGoal,steps:this.activeGoal.steps.map(s=>({...s}))}:null,goalHistory:this.goalLog.map(g=>({...g,evidence:g.evidence?.map(e=>({...e}))})),siteMemory:Object.fromEntries(Object.entries(this.siteMemory).map(([k,v])=>[k,{...v}])),actionMemory:Object.fromEntries(Object.entries(this.actionMemory).map(([k,v])=>[k,{...v}])),activity:this.task?.kind||"idle",target:this.task?.target?.label||null,last:this.last,social:this.social,preferences:{...this.preferences},decision:this.lastDecision?{...this.lastDecision}:null,encounter:this.lastEncounter?{...this.lastEncounter}:null};}
   emit(type,data){this.events.push({type,age:this.age,...data});}
   drain(){return this.events.splice(0);}
   pickTarget(id){if(id)return places.find(p=>p.id===id);
@@ -89,6 +89,10 @@
   finishGoal(status,reason){
     const g=this.activeGoal;if(!g)return;
     const result={id:g.id,key:g.key,label:g.label,status,reason,completedSteps:g.cursor,totalSteps:g.steps.length,age:this.age,energyChange:this.energy-g.initialEnergy};
+    if(status==="completed"&&g.key.startsWith("compare:")){
+      const ids=g.key.split(":").slice(1);
+      result.evidence=ids.map(id=>({place:id,observations:this.siteMemory[id]?.observations||0,arrivals:this.siteMemory[id]?.arrivals||0,meanTravelCost:this.siteMemory[id]?.meanTravelCost||0}));
+    }
     this.goalLog.push(result);if(this.goalLog.length>60)this.goalLog.shift();
     this.emit("goal-result",{...result});this.activeGoal=null;
   }
