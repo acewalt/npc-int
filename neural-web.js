@@ -25,7 +25,8 @@
     if(active){
       qwenButton.dataset.state="active";
       qwenButtonLabel.textContent=q?.device==="wasm"?"QWEN · CPU":"QWEN · ACTIVO";
-      qwenButton.disabled=true;
+      qwenButton.title="Desactivar Qwen y usar el motor simbólico";
+      qwenButton.disabled=false;
       return;
     }
     if(loading){
@@ -409,6 +410,8 @@
       `Intención resuelta: ${route?.intent||"no_resuelta"}`
     ];
 
+    const embodied=window.NpcIntEmbodiedWorld?.snapshot?.();
+    if(embodied)lines.push("Estado físico comprobable: "+JSON.stringify({activity:embodied.activity,goal:embodied.goal,target:embodied.target,last:embodied.last,energy:Math.round(embodied.energy*100)})+". No afirmes ejecutar acciones que no estén registradas.");
     if(draft.trusted&&draft.text)lines.push(`Respuesta simbólica que debes respetar: ${draft.text}`);
 
     if(history.length){
@@ -632,10 +635,11 @@
   const symbolicSend=send;
   send=async function(text){
     text=(text||"").trim();if(!text)return;if(text.startsWith("/")){command(text);return;}
-    if(!state.enabled){symbolicSend(text);return;}
+    if(!state.enabled)return symbolicSend(text);
+    if(typeof markHumanActivity==="function")markHumanActivity();
     print("user",brain.relation.name+">",text);
     let symbolicReply=brain.hear(text);if(symbolicReply&&typeof symbolicReply.then==="function")symbolicReply=await symbolicReply;
-    const neuralReply=shouldUseSymbolicDirect(text)?null:await generate(text,symbolicReply);const output=neuralReply||symbolicReply;
+    const neuralReply=shouldUseSymbolicDirect(text)?null:await generate(text,symbolicReply);const output=(state.enabled?neuralReply:null)||symbolicReply;
     if(!neuralReply&&state.lastError)print("system","NEURAL>",`capa neuronal no respondió; fallback simbólico · ${state.lastError}`);
     if(output){
       recordNeuralTurn(text,output);
@@ -648,6 +652,7 @@
   qwenButton?.addEventListener("click",event=>{
     event.preventDefault();
     event.stopPropagation();
+    if(state.enabled&&state.mode==="qwen"&&window.NpcIntQwenBrowser?.state?.ready){state.enabled=false;updateQwenButton();print("system","NEURAL>","Qwen desactivado · motor local activo");return;}
     activateQwen();
   });
   updateQwenButton();
