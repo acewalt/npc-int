@@ -299,3 +299,14 @@ const rest=W.facilities.find(x=>x.id==="restGarden");housing.society.buildings.p
 for(const f of W.facilities){assert.ok(!W.clear({x:f.x,z:f.z},{x:f.x,z:f.z}));assert.ok(W.clear({x:f.approach[0],z:f.approach[1]},{x:f.approach[0],z:f.approach[1]}));}
 console.log("Demand-driven construction, proximity, resource costs, restore and facility reservation OK");
 }
+
+{
+const mind=new W.World(()=>.5);mind.age=120;const old=mind.lifeMind("luma").cognition.traits.curiosity;
+mind.rememberLife("luma","learning","Aprendí a cultivar tomates","gardening");mind.tickCognition("luma",7,false);assert.equal(mind.lifeMind("luma").cognition.archive.length,0);
+for(let i=0;i<90;i++){mind.age+=.1;mind.tickCognition("luma",.1,true);}
+const cog=mind.lifeMind("luma").cognition;assert.equal(cog.archive.length,1);assert.ok(cog.traits.curiosity>old);assert.ok(cog.aspiration);assert.equal(mind.lifeMind("teo").cognition.archive.length,0);assert.ok(!mind.reflectLife("luma"));
+for(let i=0;i<81;i++)mind.rememberLife("luma","activity","Rutina "+i);assert.ok(mind.recallLife("luma","tomates").some(e=>e.text.includes("tomates")));
+const clone=new W.World();assert.ok(clone.restore(JSON.parse(JSON.stringify(mind.save()))));assert.equal(clone.lifeMind("luma").cognition.archive.length,1);assert.equal(clone.lifeMind("luma").cognition.processed,1);assert.ok(clone.recallLife("luma","tomates").length);
+const shelter=W.facilities.find(f=>f.id==="shelter");assert.ok(W.route(W.places.find(p=>p.id==="centro"),W.places.find(p=>p.id===shelter.site)));for(const o of W.shelterModules)assert.ok(!W.clear({x:o.x,z:o.z},{x:o.x,z:o.z}));assert.ok(!mind.useFacility("nia","shelter"));
+console.log("Sleep-gated consolidation, independent traits, archive recall, migration and modular shelter navigation OK");
+}
