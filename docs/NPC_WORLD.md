@@ -71,3 +71,8 @@ Residents assign serial numbers to episodes, consolidate significant episodes af
 
 ## Situated reasoning
 Each resident maintains observations of nearby stations with source, timestamp and decaying confidence. Positive conversations can transmit an observation; direct observations correct hearsay. Modest penalties for known unavailable stations and learned outcome bonuses affect NIA's utility planner and resident hobby choices; vital needs and actual reservation checks remain authoritative. Residents record decisions, with alternative hobby scores when available; NIA records competing candidate plans. Physical need changes supply numeric predicted-versus-observed samples. These are bounded empirical models and heuristic reasoning, not open-ended neural inference or camera recognition. Records migrate and persist. Inspector displays recent evidence. Browser and real Qwen validation remain pending.
+
+
+### Investigaciones propuestas por residentes
+
+El sistema forma preguntas de comparación combinando sitios conocidos y otros alcanzables, dos métricas (longitud de ruta desde el centro en unidades del mundo y estaciones disponibles al observar) y valores individuales. Otro residente evalúa la propuesta, realiza el contraste y un tercero publica una conclusión basada en las dos mediciones. Los tres deben desplazarse hasta su estación de trabajo; los resultados no se inventan. Hay un único proyecto activo, autoría rotativa, límite de 24 registros, vencimiento por falta de progreso y restauración de partidas v1. Las mediciones de estaciones son instantáneas y no demuestran disponibilidad permanente. La creatividad es combinatoria y simbólica; no equivale a construcción libre ni generación abierta por Qwen.
