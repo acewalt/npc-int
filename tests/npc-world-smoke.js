@@ -251,3 +251,23 @@ const socialRoute=queued.socialApproach("nia",queued.residents[0].position);asse
 for(const [x,z] of W.trees)assert.ok(!W.clear({x,z},{x,z},0));
 for(const [x,z] of [[5,13.85],[-7.4,-7.2],[13.7,-1.15],[0,-7.3],[5,14.7],[-1.9,1.35]])assert.ok(!W.clear({x,z},{x,z},0));
 console.log("Occupied waypoint: stationary wait, release, timeout, cooldown, social offset and furniture/tree colliders OK");
+
+{
+const society=new W.World(()=>.5);society.farmEnabled=true;society.communityEnabled=true;society.society.enabled=true;
+const luma=society.lifeMind("luma"),teo=society.lifeMind("teo");luma.credits=12;
+const lumaHome=W.places.find(p=>p.id==="lumaHome");society.residents[0].position={x:lumaHome.x,z:lumaHome.z};
+assert.ok(society.installDecor("luma","lamp"));assert.equal(luma.credits,7);assert.equal(society.society.treasury,5);assert.equal(society.society.market.lamp,2);
+assert.ok(!society.installDecor("luma","lamp"));society.society.market.radio=0;assert.ok(!society.installDecor("luma","radio"));assert.equal(luma.credits,7);
+assert.ok(society.know("luma","Receta: sopa de tomate"));assert.equal(teo.knowledge.length,0);assert.equal(society.teach("luma","teo"),"Receta: sopa de tomate");assert.equal(teo.knowledge.length,1);assert.equal(society.teach("luma","teo"),null);assert.equal(society.society.knowledge,1);
+assert.equal(society.profession("teo"),"Aprendiz");teo.skills.craft=5;assert.equal(society.profession("teo"),"Fabricación");
+assert.equal(society.addressUser("Teo, ¿qué haces?").id,"teo");assert.equal(society.addressUser("Luma ¿qué haces?").id,"luma");assert.equal(society.addressUser("hola").id,"nia");
+assert.ok(society.residentReply("luma","cuántos créditos tienes").includes("7 créditos"));assert.equal(luma.relationships.user.turns,1);assert.equal(teo.relationships.user.turns,0);
+assert.ok(society.residentReply("luma","come").includes("sugerencia"));assert.equal(society.society.suggestions.luma.status,"pending");
+society.residents[1].activity="meal";assert.ok(!society.trySuggestion(society.residents[0]));assert.equal(society.stationState("meal").owner,"teo");society.residents[1].activity=null;
+const dining=W.places.find(p=>p.id==="comedor");society.residents[0].position={x:dining.x,z:dining.z};assert.ok(society.trySuggestion(society.residents[0]));assert.equal(society.society.suggestions.luma.status,"active");
+society.residents[0].path=[];society.residents[0].actionUntil=0;society.tickHabitat(.1);assert.equal(society.society.suggestions.luma.status,"completed");assert.ok(society.residentReply("luma","ya lo hiciste").includes("completada"));
+const copySociety=new W.World();assert.ok(copySociety.restore(JSON.parse(JSON.stringify(society.save()))));assert.equal(copySociety.society.treasury,5);assert.equal(copySociety.society.knowledge,1);assert.equal(copySociety.lifeMind("luma").decor[0],"lamp");assert.equal(copySociety.society.suggestions.luma.status,"completed");assert.equal(copySociety.lifeMind("teo").knowledge.length,1);
+const rain=new W.World(()=>.5);rain.society.enabled=true;rain.age=100;rain.farm.plots[0].stage="growing";rain.farm.plots[0].water=0;rain.tickFarm(10);assert.ok(rain.farm.plots[0].water>0);assert.equal(rain.weatherState().type,"Lluvia");rain.age=W.DAY_SECONDS*7;assert.equal(rain.weatherState().season,"Verano");
+const tired=new W.World();tired.society.enabled=true;tired.needs.hunger=.95;tired.tickSociety(100,{busy:true});assert.ok(tired.lifeMind("nia").health<1);assert.ok(tired.lifeMind("nia").stress>.15);
+console.log("Market conservation, separate knowledge, addressed dialogue, physical suggestions, climate and wellbeing OK");
+}
