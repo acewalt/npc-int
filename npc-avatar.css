@@ -156,3 +156,5 @@ body{background:#101923;color:var(--text);font-family:system-ui,sans-serif}
 .nia-life-card{display:grid;gap:5px;padding:10px;margin:8px 0;border:1px solid #3d5666;border-radius:8px;background:#1b2a37}.nia-life-card p,.nia-life-card small{font-size:11px;margin:0;line-height:1.45}.nia-life-card small{color:#b4c6d1}.nia-inspector [data-food-detail]{line-height:1.6;font-size:12px}
 
 .nia-inspector [data-market-items] p,.nia-inspector [data-market-ledger] p{font-size:12px;line-height:1.45;margin:7px 0;padding:7px 8px;background:#203342;border-radius:6px}.nia-inspector [data-market-summary],.nia-inspector [data-weather]{font-size:12px;line-height:1.5}.nia-tabs{flex-wrap:wrap}
+
+.nia-inspector [data-market-orders] p{font-size:12px;line-height:1.45;padding:7px 8px;margin:7px 0;border-left:2px solid #77ad9a;background:#203342;border-radius:4px}
