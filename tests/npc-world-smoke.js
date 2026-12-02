@@ -310,3 +310,16 @@ const clone=new W.World();assert.ok(clone.restore(JSON.parse(JSON.stringify(mind
 const shelter=W.facilities.find(f=>f.id==="shelter");assert.ok(W.route(W.places.find(p=>p.id==="centro"),W.places.find(p=>p.id===shelter.site)));for(const o of W.shelterModules)assert.ok(!W.clear({x:o.x,z:o.z},{x:o.x,z:o.z}));assert.ok(!mind.useFacility("nia","shelter"));
 console.log("Sleep-gated consolidation, independent traits, archive recall, migration and modular shelter navigation OK");
 }
+
+{
+const reasoning=new W.World(()=>.5);reasoning.society.enabled=true;reasoning.age=120;
+assert.equal(reasoning.beliefAt("nia","water"),null);
+assert.ok(reasoning.observeBelief("luma","water","ocupado"));assert.equal(reasoning.beliefAt("teo","water"),null);assert.ok(reasoning.exchangeBelief("luma","teo"));assert.equal(reasoning.beliefAt("teo","water").source,"luma");assert.equal(reasoning.beliefAt("teo","water").confidence,.65);assert.ok(reasoning.beliefBias("teo","water")<0);
+reasoning.age+=60;assert.ok(reasoning.beliefAt("teo","water").confidence<.65);assert.ok(reasoning.observeBelief("teo","water","disponible"));assert.equal(reasoning.beliefBias("teo","water"),0);
+for(let i=0;i<4;i++)reasoning.learnOutcome("luma","hobby:music",false,"Ocupado");assert.ok(reasoning.experienceBias("luma","hobby:music")<0);assert.equal(reasoning.experienceBias("teo","hobby:music"),0);
+reasoning.testPrediction("luma","meal",.7,.3);assert.equal(reasoning.predictEffect("luma","meal",.7),.3);assert.equal(reasoning.predictEffect("teo","meal",.7),.7);
+reasoning.recordDecision("luma","hobby:study","Aprender",[{key:"hobby:music",score:.2},{key:"hobby:study",score:.8}]);assert.equal(reasoning.lifeMind("luma").cognition.decisions.at(-1).alternatives.length,1);
+assert.ok(reasoning.residentReply("luma","cómo decides").includes("hobby:study"));
+const again=new W.World();assert.ok(again.restore(JSON.parse(JSON.stringify(reasoning.save()))));assert.equal(again.beliefAt("teo","water").state,"disponible");assert.equal(again.lifeMind("luma").cognition.hypotheses[0].observed,.3);assert.equal(again.lifeMind("luma").cognition.outcomes["hobby:music"].failure,4);
+console.log("Independent beliefs, provenance, uncertainty, correction, learned outcomes, predictions and save restore OK");
+}
