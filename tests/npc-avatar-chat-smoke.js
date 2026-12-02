@@ -59,6 +59,9 @@ async function testNlpWrapper(){
    assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("Aún no lo he utilizado"));
    await restored.send("qué ves?");
    assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("campo de percepción"));
+   await restored.send("Luma, cuántos créditos tienes");assert.equal(restored.world.snapshot().episodes.at(-1).recipient,"luma");assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("créditos"));assert.equal(restored.invocations.length,0);
+   await restored.send("Teo, qué has aprendido");assert.equal(restored.world.snapshot().episodes.at(-1).recipient,"teo");assert.ok(restored.world.snapshot().episodes.at(-1).reply.includes("especialidad"));
+   const again=setup(neural,restored.saved());assert.equal(again.world.snapshot().episodes.at(-1).recipient,"teo");
 
  }
  console.log("Avatar chat adapter: ordered turns, both mocked routes, failure and reload OK");
