@@ -1,0 +1,38 @@
+"use strict";
+const assert=require("node:assert/strict"),W=require("../npc-world.js"),N=require("../npc-resident-neural.js");
+const context={extended:true,available:["walk","rest","observe","interact"],drives:{}};
+function setup(){const w=new W.World(()=>.5);w.society.enabled=true;w.communityEnabled=true;return w;}
+(async()=>{
+  const w=setup(),n=N.create(),requests=[];
+  w.observeBelief("luma","water","ocupado");
+  const backend={state:{ready:true,generating:false},generate:async messages=>{requests.push(JSON.parse(messages[1].content));return "0";}};
+  for(const now of [0,12000,24000])await n.tick({now,world:w,context,backend,enabled:true});
+  assert.deepEqual(requests.map(r=>r.identity.id),["nia","luma","teo"]);
+  assert.ok(requests[1].observations.some(b=>b.key==="water"));
+  assert.ok(!requests[0].observations.some(b=>b.key==="water"));
+  assert.ok(!requests[2].observations.some(b=>b.key==="water"));
+  assert.equal(n.status("luma").phase,"proposed");
+  assert.ok(w.residentAdvice.luma&&w.residentAdvice.teo&&w.advice.source==="qwen");
+  const chosen=w.residentAdvice.luma.key;
+  assert.ok(w.tryNeuralResident(w.socialActor("luma")));
+  assert.equal(w.lifeMind("luma").cognition.decisions.at(-1).chosen,chosen);
+  assert.match(w.lifeMind("luma").cognition.decisions.at(-1).reason,/Qwen/);
+  assert.equal(w.tryNeuralResident(w.socialActor("luma")),false);
+  w.socialActor("teo").hunger=.95;
+  assert.equal(w.tryNeuralResident(w.socialActor("teo")),false);
+  assert.equal(w.offerNeuralChoice("teo","teleport",context),false);
+  w.needs.thirst=.95;w.deliberate(context);assert.ok(!w.activeGoal?.reason.includes("Qwen"));
+  const restored=setup();assert.ok(restored.restore(JSON.parse(JSON.stringify(w.save()))));
+  assert.equal(restored.residentAdvice.luma,undefined);
+  assert.equal(restored.lifeMind("luma").cognition.decisions.at(-1).chosen,chosen);
+  const invalid=setup(),bad=N.create();
+  await bad.tick({now:0,world:invalid,context,backend:{state:{ready:true},generate:async()=>"99"},enabled:true});
+  assert.equal(bad.status("nia").phase,"rejected");assert.equal(invalid.advice,null);
+  const failed=N.create();
+  await failed.tick({now:0,world:invalid,context,backend:{state:{ready:true},generate:async()=>{throw Error("offline");}},enabled:true});
+  assert.equal(failed.status("nia").phase,"error");
+  let resolve;const stale=N.create(),pending=stale.tick({now:0,world:invalid,context,backend:{state:{ready:true},generate:()=>new Promise(r=>{resolve=r;})},enabled:true});
+  await Promise.resolve();invalid.reset();resolve("0");await pending;assert.equal(invalid.advice,null);
+  n.tick({now:36000,world:w,context,backend,enabled:false});assert.equal(w.advice,null);assert.deepEqual(Object.keys(w.residentAdvice),[]);
+  console.log("Independent neural contexts, scheduling, validation, urgent needs, reset, persistence and symbolic fallback OK");
+})().catch(e=>{console.error(e);process.exitCode=1;});
