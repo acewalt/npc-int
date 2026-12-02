@@ -76,3 +76,8 @@ Each resident maintains observations of nearby stations with source, timestamp a
 ### Investigaciones propuestas por residentes
 
 El sistema forma preguntas de comparación combinando sitios conocidos y otros alcanzables, dos métricas (longitud de ruta desde el centro en unidades del mundo y estaciones disponibles al observar) y valores individuales. Otro residente evalúa la propuesta, realiza el contraste y un tercero publica una conclusión basada en las dos mediciones. Los tres deben desplazarse hasta su estación de trabajo; los resultados no se inventan. Hay un único proyecto activo, autoría rotativa, límite de 24 registros, vencimiento por falta de progreso y restauración de partidas v1. Las mediciones de estaciones son instantáneas y no demuestran disponibilidad permanente. La creatividad es combinatoria y simbólica; no equivale a construcción libre ni generación abierta por Qwen.
+
+
+### Construcción modular autónoma
+
+Dos nuevas parcelas reservan desde el inicio un volumen conservador de colisión. Los residentes eligen entre combinaciones validadas de dos GLB (descanso, estudio o jardinería), puntúan alternativas por necesidades y valores, acuerdan un equipo y ejecutan diseño, fabricación e instalación con el sistema de rutas existente. Los materiales se descuentan una sola vez durante fabricación. Los diseños persistidos se validan al restaurar; la escena activa únicamente el grupo correspondiente al diseño terminado. Las instalaciones son utilizables. No es construcción libre: se usan parcelas y combinaciones preautorizadas, y los nuevos puntos de descanso todavía no tienen contacto corporal IK calibrado.

@@ -113,6 +113,17 @@
  {id:"storage",name:"Depósito auxiliar",site:"lotStore",x:10,z:14,hx:.55,hz:.4,approach:[10,12.7],cost:2,asset:"interiors/storage_box_2",size:[1.1,.75,.8],yaw:0,need:"materials"},
  {id:"shelter",name:"Refugio de lectura y descanso",site:"lotShelter",x:-3,z:-12.7,hx:.55,hz:.375,approach:[-3,-11.35],cost:5,asset:"armchair/armchair_03",size:[1.1,.98,.75],yaw:0,need:"shelter"}
  ];
+ // Each modular lot reserves a conservative envelope shared by every blueprint.
+ const modularDesigns=[
+ {id:"rest",name:"Rincón verde de descanso",need:"fatigue",cost:3,parts:[{asset:"armchair/armchair_03",dx:-.43,dz:0,size:[.78,.9,.85],yaw:0},{asset:"interiors/plant_1",dx:.48,dz:0,size:[.46,.8,.46],yaw:0}]},
+ {id:"study",name:"Estación exterior de estudio",need:"boredom",cost:4,parts:[{asset:"interiors/table",dx:-.36,dz:0,size:[.9,.78,.7],yaw:0},{asset:"interiors/storage_box_1",dx:.58,dz:0,size:[.38,.6,.42],yaw:0}]},
+ {id:"garden",name:"Jardinera de aprendizaje",need:"purpose",cost:3,parts:[{asset:"deds_others/plants_02",dx:-.43,dz:0,size:[.7,.85,.65],yaw:0},{asset:"interiors/plant_1",dx:.44,dz:0,size:[.65,.9,.6],yaw:0}]}
+ ];
+ const modularLots=[
+ {id:"modularWest",name:"Parcela modular oeste",site:"lotModularWest",x:-15,z:10,hx:.9,hz:.55,approach:[-15,11.5],cost:3,modular:true},
+ {id:"modularEast",name:"Parcela modular este",site:"lotModularEast",x:12.5,z:12.5,hx:.9,hz:.55,approach:[12.5,14],cost:3,modular:true}
+ ];
+ facilities.push(...modularLots);
  for(const f of facilities){places.push({id:f.site,label:f.name,x:f.approach[0],z:f.approach[1]});obstacles.push({x:f.x,z:f.z,hx:f.hx,hz:f.hz,furniture:true,reserved:true});}
  const shelterModules=[{x:-3,z:-13.55,hx:1.5,hz:.1},{x:-4.5,z:-12,hx:.1,hz:1.55},{x:-1.5,z:-12,hx:.1,hz:1.55}];
  obstacles.push(...shelterModules.map(o=>({...o,reserved:true,construction:"shelter"})));
@@ -299,6 +310,7 @@
     this.reset();
     this.age=n(data.age,0,1e12);this.next=this.age+.5;if(data.society){const old=data.society;this.society.enabled=!!old.enabled;this.society.treasury=count(old.treasury);this.society.knowledge=count(old.knowledge);this.society.materials=Math.min(30,count(old.materials??8));this.society.nextMaterials=n(old.nextMaterials,0,this.age+1200,this.age);this.society.nextOrder=n(old.nextOrder,0,this.age+1200,this.age+60);this.society.trades=count(old.trades);this.society.rawWood=Math.min(8,count(old.rawWood??6));this.society.rawDay=n(old.rawDay,-1,1e9,-1);this.society.deliveries=count(old.deliveries);this.society.nextBuild=n(old.nextBuild,0,this.age+1200,this.age);this.society.buildings=(Array.isArray(old.buildings)?old.buildings:[]).filter((b,i,arr)=>b&&facilities.some(f=>f.id===b.id)&&arr.findIndex(x=>x?.id===b.id)===i&&inhabitants.includes(b.actor)&&Number.isInteger(b.stage)&&b.stage>=0&&b.stage<=3).map(b=>({id:b.id,actor:b.actor,stage:b.stage,created:n(b.created,0,this.age),reason:str(b.reason),spent: b.stage>=2?facilities.find(f=>f.id===b.id).cost:0}));this.society.facilityUses=Object.fromEntries(facilities.map(f=>[f.id,count(old.facilityUses?.[f.id])]));this.society.lastSupply=n(old.lastSupply,0,this.age);const supply=old.supply;if(supply&&inhabitants.includes(supply.actor)&&["gather","deliver"].includes(supply.stage))this.society.supply={actor:supply.actor,stage:supply.stage,created:n(supply.created,0,this.age)};this.society.initiativeKeys=Object.fromEntries(inhabitants.filter(id=>typeof old.initiativeKeys?.[id]==="string").map(id=>[id,str(old.initiativeKeys[id])]));this.society.orders=(Array.isArray(old.orders)?old.orders:[]).slice(-32).filter(o=>o&&Object.hasOwn(decorGoods,o.good)&&inhabitants.includes(o.actor)&&["open","done"].includes(o.status)).map(o=>({id:str(o.id),good:o.good,actor:o.actor,status:o.status,created:n(o.created,0,this.age),finished:o.status==="done"?n(o.finished,0,this.age):null}));this.society.weather=this.weatherState();for(const id of ["luma","teo"]){const p=old.suggestions?.[id];if(p&&objects.some(o=>o.id===p.object)&&["pending","active","completed","failed","expired"].includes(p.status))this.society.suggestions[id]={object:p.object,status:p.status==="active"?"pending":p.status,created:n(p.created,0,this.age),reason:str(p.reason)};}for(const k of Object.keys(decorGoods))this.society.market[k]=Math.min(12,count(old.market?.[k]??3));this.society.ledger=(Array.isArray(old.ledger)?old.ledger:[]).slice(-100).filter(e=>e&&inhabitants.includes(e.actor)&&typeof e.item==="string").map(e=>({actor:e.actor,item:str(e.item),amount:count(e.amount),type:str(e.type),age:n(e.age,0,this.age)}));this.society.nextInitiative=n(old.nextInitiative,0,this.age+1200,this.age+150);this.society.lastUserAt=n(old.lastUserAt,0,this.age);this.society.initiatives=(Array.isArray(old.initiatives)?old.initiatives:[]).slice(-24).filter(e=>e&&inhabitants.includes(e.actor)&&typeof e.text==="string").map(e=>({actor:e.actor,text:str(e.text),age:n(e.age,0,this.age)}));}
     this.restoreCreative(data.society);
+    this.restoreModular(data.society);
     this.position={x:n(data.position.x,-BOUNDS,BOUNDS),z:n(data.position.z,-BOUNDS,BOUNDS)};if(!clear(this.position,this.position))this.position={x:0,z:0};
     if(!clear(this.position,this.position))this.position={x:0,z:0};
     this.yaw=angleDelta(n(data.yaw,-100,100),0);
@@ -498,22 +510,72 @@
     c.creativeSerial=Math.max(0,...c.creative.map(p=>Number(p.id.slice(9))));
     c.nextCreative=Number.isFinite(old.nextCreative)?clamp(old.nextCreative,this.age,this.age+150):this.age+150;
   }
+  modularBlueprint(id){const b=this.society.buildings.find(x=>x.id===id);return modularDesigns.find(d=>d.id===b?.design)||null;}
+  modularOptions(id){
+    if(!inhabitants.includes(id)||!this.socialComfort(id))return [];
+    const a=this.socialActor(id),m=this.lifeMind(id),n=id==="nia"?a.needs:a,c=this.society,out=[];
+    const needs={fatigue:n.fatigue,boredom:n.boredom,purpose:id==="nia"?n.purpose:1-m.comfort};
+    for(const lot of modularLots){
+      if(c.buildings.some(b=>b.id===lot.id)||!this.siteAvailable(id,lot.site))continue;
+      const site=places.find(p=>p.id===lot.site);
+      if(!route(a.position,site)||!route(site,places.find(p=>p.id==="taller")))continue;
+      for(const d of modularDesigns){
+        if(c.materials<d.cost||c.buildings.some(b=>b.design===d.id))continue;
+        const interest=d.id==="garden"?m.cognition.values.garden:d.id==="study"?m.cognition.values.study:m.comfort<.6?.8:.4;
+        const score=.55*(needs[d.need]||0)+.25*interest+.12*m.cognition.traits.creativity+.08*m.cognition.traits.cooperation-.003*Math.hypot(a.position.x-site.x,a.position.z-site.z);
+        out.push({lot:lot.id,design:d.id,score,cost:d.cost,reason:"Necesidad "+d.need+" · preferencia individual"});
+      }
+    }
+    return out.sort((a,b)=>b.score-a.score||a.lot.localeCompare(b.lot)||a.design.localeCompare(b.design));
+  }
+  proposeModular(){
+    const c=this.society;
+    if(c.buildings.some(b=>b.stage<3)||!this.community.projects.every(p=>p.done)||c.buildings.filter(b=>b.stage===3&&!modularLots.some(f=>f.id===b.id)).length<3)return null;
+    const candidates=inhabitants.filter(id=>!this.supplyFor(id)&&!this.orderFor(id)).flatMap(id=>this.modularOptions(id).map(o=>({...o,author:id}))).sort((a,b)=>b.score-a.score||a.author.localeCompare(b.author));
+    for(const choice of candidates){
+      if(choice.score<.26)continue;
+      const others=inhabitants.filter(id=>id!==choice.author).sort((a,b)=>this.lifeMind(b).skills.craft-this.lifeMind(a).skills.craft||a.localeCompare(b));
+      if(!others.every(id=>this.socialComfort(id)&&this.lifeMind(id).cognition.traits.cooperation+.25*(this.relation(id,choice.author)?.trust??.5)>.42))continue;
+      const d=modularDesigns.find(x=>x.id===choice.design),team=[choice.author,...others];
+      const b={id:choice.lot,design:d.id,author:choice.author,team,contributions:[],actor:team[0],stage:0,created:this.age,spent:0,reason:choice.reason+" · "+d.name};
+      c.buildings.push(b);this.rememberLife(choice.author,"project","Diseñé una propuesta: "+d.name);for(const id of others)this.rememberLife(id,"social","Acepté colaborar en "+d.name);
+      this.emit("mission",{description:choice.author+" propuso "+d.name+" · "+d.cost+" materiales"});return b;
+    }
+    return null;
+  }
+  restoreModular(old){
+    const c=this.society;
+    c.buildings=c.buildings.filter(b=>{
+      const lot=modularLots.find(f=>f.id===b.id);if(!lot)return true;
+      const raw=old?.buildings?.find(x=>x.id===b.id),d=modularDesigns.find(x=>x.id===raw?.design);
+      if(!d||!Array.isArray(raw.team)||raw.team.length!==3||new Set(raw.team).size!==3||!raw.team.every(id=>inhabitants.includes(id))||raw.author!==raw.team[0])return false;
+      const contributions=Array.isArray(raw.contributions)?raw.contributions:[];
+      if(contributions.length!==b.stage||!contributions.every((x,i)=>x&&x.stage===i&&inhabitants.includes(x.actor)))return false;
+      b.design=d.id;b.author=raw.author;b.team=[...raw.team];b.contributions=contributions.map(x=>({stage:x.stage,actor:x.actor}));
+      b.spent=b.stage>=2?d.cost:0;return true;
+    });
+  }
   facilityBuilt(id){return this.society.buildings.some(b=>b.id===id&&b.stage===3);}
   buildingFor(id){return this.society.buildings.find(b=>b.actor===id&&b.stage<3)||null;}
   constructionSite(b){return b.stage===1?"taller":facilities.find(f=>f.id===b.id).site;}
   proposeBuilding(){const c=this.society;if(c.buildings.some(b=>b.stage<3)||!this.community.projects.every(p=>p.done)||c.materials<3)return null;
     const strain=inhabitants.map(id=>{const a=this.socialActor(id);return id==="nia"?a.needs:a;});
-    const options=facilities.filter(f=>!c.buildings.some(b=>b.id===f.id)).map(f=>({f,score:f.need==="shelter"?(c.weather.type==="Lluvia"?.8:c.weather.temperature<15?.65:0):f.need==="materials"?Math.min(1,c.deliveries/5):strain.reduce((sum,n)=>sum+n[f.need],0)/3}));
-    const choice=options.filter(o=>o.score>=.27&&c.materials>=o.f.cost).sort((a,b)=>b.score-a.score)[0];if(!choice)return null;
+    const options=facilities.filter(f=>!f.modular&&!c.buildings.some(b=>b.id===f.id)).map(f=>({f,score:f.need==="shelter"?(c.weather.type==="Lluvia"?.8:c.weather.temperature<15?.65:0):f.need==="materials"?Math.min(1,c.deliveries/5):strain.reduce((sum,n)=>sum+n[f.need],0)/3}));
+    const choice=options.filter(o=>o.score>=.27&&c.materials>=o.f.cost).sort((a,b)=>b.score-a.score)[0];if(!choice)return this.proposeModular();
     const actor=inhabitants.filter(id=>this.socialComfort(id)&&!this.supplyFor(id)&&!this.orderFor(id)).sort((a,b)=>this.lifeMind(b).skills.craft-this.lifeMind(a).skills.craft)[0];if(!actor)return null;
     const b={id:choice.f.id,actor,stage:0,created:this.age,reason:choice.f.need==="shelter"?"Disponer de un refugio para descansar cuando cambia el clima":choice.f.need==="materials"?"Aumentar la capacidad de almacenamiento":choice.f.need==="fatigue"?"Crear otro espacio de descanso":"Disponer de otro espacio de lectura y ocio",spent:0};c.buildings.push(b);this.emit("mission",{description:"Nuevo proyecto: "+choice.f.name+" · "+b.reason});return b;}
   buildStep(id){const b=this.buildingFor(id);if(!b||!this.socialComfort(id))return false;const f=facilities.find(f=>f.id===b.id),loc=places.find(p=>p.id===this.constructionSite(b)),pos=this.socialPosition(id);if(Math.hypot(pos.x-loc.x,pos.z-loc.z)>.25)return false;
     if(b.stage===0&&!route(loc,places.find(p=>p.id==="centro")))return false;
-    if(b.stage===1){if(this.society.materials<f.cost)return false;this.society.materials-=f.cost;b.spent=f.cost;}
-    const verb=["Diseñé","Fabriqué","Instalé"][b.stage];b.stage++;this.rememberLife(id,"project",verb+" "+f.name,"craft",b.stage===3?3:0);if(b.stage===3){this.know(id,"Construcción: "+f.name);this.emit("milestone",{description:id+" terminó "+f.name});}return true;}
+    const design=f.modular?this.modularBlueprint(f.id):null;if(f.modular&&!design)return false;
+    const cost=design?.cost??f.cost,name=design?.name??f.name;
+    if(b.stage===1){if(this.society.materials<cost)return false;this.society.materials-=cost;b.spent=cost;}
+    const stage=b.stage,verb=["Diseñé","Fabriqué","Instalé"][stage];b.stage++;
+    this.rememberLife(id,"project",verb+" "+name,"craft",b.stage===3?3:0);
+    if(design){b.contributions.push({stage,actor:id});if(b.stage<3){b.actor=b.team[b.stage];b.created=this.age;}else{for(const member of b.team){this.know(member,"Construcción modular: "+name);this.learnOutcome(member,"modular:"+design.id,true,"Proyecto instalado");}}}
+    if(b.stage===3){this.know(id,"Construcción: "+name);this.emit("milestone",{description:id+" terminó "+name});}return true;}
   facilityOwner(key){if(this.activeGoal?.key==="facility:"+key)return "nia";return this.residents.find(p=>p.activity==="facility"&&p.facilityTarget===key)?.id||null;}
-  facilityChoice(id){const a=this.socialActor(id),n=id==="nia"?a.needs:a;if((n.fatigue>.4||n.boredom>.5)&&this.facilityBuilt("shelter")&&(!this.facilityOwner("shelter")||this.facilityOwner("shelter")===id)&&(this.society.weather.type==="Lluvia"||this.society.weather.temperature<15))return facilities.find(f=>f.id==="shelter");if(n.fatigue>.43&&this.facilityBuilt("restGarden")&&(!this.facilityOwner("restGarden")||this.facilityOwner("restGarden")===id))return facilities[0];if(n.boredom>.45&&this.facilityBuilt("reading")&&(!this.facilityOwner("reading")||this.facilityOwner("reading")===id))return facilities[1];return null;}
-  useFacility(id,key){const f=facilities.find(f=>f.id===key),a=this.socialActor(id);if(!f||!this.facilityBuilt(key)||key==="storage"||!a||this.facilityOwner(key)&&this.facilityOwner(key)!==id)return false;const p=this.socialPosition(id),loc=places.find(p=>p.id===f.site);if(Math.hypot(p.x-loc.x,p.z-loc.z)>.25)return false;const n=id==="nia"?a.needs:a;if(key==="restGarden"||key==="shelter"){if(key==="shelter"){n.boredom=clamp(n.boredom-.2,0,1);this.lifeMind(id).comfort=clamp(this.lifeMind(id).comfort+.18,0,1);}n.fatigue=clamp(n.fatigue-.32,0,1);a.energy=clamp(a.energy+.2,0,1);}else {n.boredom=clamp(n.boredom-.4,0,1);this.rememberLife(id,"leisure","Leí en la nueva mesa","study");}this.society.facilityUses[key]=(this.society.facilityUses[key]||0)+1;return true;}
+  facilityChoice(id){const a=this.socialActor(id),n=id==="nia"?a.needs:a;if((n.fatigue>.4||n.boredom>.5)&&this.facilityBuilt("shelter")&&(!this.facilityOwner("shelter")||this.facilityOwner("shelter")===id)&&(this.society.weather.type==="Lluvia"||this.society.weather.temperature<15))return facilities.find(f=>f.id==="shelter");if(n.fatigue>.43&&this.facilityBuilt("restGarden")&&(!this.facilityOwner("restGarden")||this.facilityOwner("restGarden")===id))return facilities[0];if(n.boredom>.45&&this.facilityBuilt("reading")&&(!this.facilityOwner("reading")||this.facilityOwner("reading")===id))return facilities[1];return modularLots.find(f=>{const d=this.modularBlueprint(f.id);return this.facilityBuilt(f.id)&&d&&(!this.facilityOwner(f.id)||this.facilityOwner(f.id)===id)&&(d.id==="rest"?n.fatigue>.32:d.id==="study"?n.boredom>.35:id==="nia"?n.purpose>.42:n.boredom>.40);})||null;}
+  useFacility(id,key){const f=facilities.find(f=>f.id===key),a=this.socialActor(id);if(!f||!this.facilityBuilt(key)||key==="storage"||!a||this.facilityOwner(key)&&this.facilityOwner(key)!==id)return false;const p=this.socialPosition(id),loc=places.find(p=>p.id===f.site);if(Math.hypot(p.x-loc.x,p.z-loc.z)>.25)return false;const n=id==="nia"?a.needs:a;if(f.modular){const d=this.modularBlueprint(key);if(!d)return false;if(d.id==="rest"){n.fatigue=clamp(n.fatigue-.28,0,1);a.energy=clamp(a.energy+.18,0,1);}else if(d.id==="study"){n.boredom=clamp(n.boredom-.35,0,1);this.rememberLife(id,"leisure","Estudié en "+d.name,"study");}else{n.boredom=clamp(n.boredom-.30,0,1);if(id==="nia")n.purpose=clamp(n.purpose-.25,0,1);this.rememberLife(id,"leisure","Cuidé las plantas de "+d.name,"gardening");}}else if(key==="restGarden"||key==="shelter"){if(key==="shelter"){n.boredom=clamp(n.boredom-.2,0,1);this.lifeMind(id).comfort=clamp(this.lifeMind(id).comfort+.18,0,1);}n.fatigue=clamp(n.fatigue-.32,0,1);a.energy=clamp(a.energy+.2,0,1);}else {n.boredom=clamp(n.boredom-.4,0,1);this.rememberLife(id,"leisure","Leí en la nueva mesa","study");}this.society.facilityUses[key]=(this.society.facilityUses[key]||0)+1;return true;}
   supplyFor(id){const q=this.society.supply;return q?.actor===id?q:null;}
   proposeSupply(){const c=this.society;if(c.supply||c.rawWood<1||this.age-c.lastSupply<90||c.materials>=(this.facilityBuilt("storage")?20:14))return null;const actors=inhabitants.filter(id=>this.socialComfort(id)&&(c.materials<5||this.lifeMind(id).credits<4)).sort((a,b)=>this.lifeMind(a).credits-this.lifeMind(b).credits||this.lifeMind(b).skills.gardening-this.lifeMind(a).skills.gardening);if(!actors.length)return null;c.supply={actor:actors[0],stage:"gather",created:this.age};return c.supply;}
   supplyStep(id){const c=this.society,q=this.supplyFor(id);if(!q||!this.socialComfort(id))return false;const site=q.stage==="gather"?"huerto":"almacen",loc=places.find(p=>p.id===site),p=this.socialPosition(id);if(Math.hypot(p.x-loc.x,p.z-loc.z)>.25)return false;if(q.stage==="gather"){if(c.rawWood<1)return false;c.rawWood--;q.stage="deliver";this.rememberLife(id,"project","Recogí madera caída en el jardín","gardening");return true;}if(c.materials>28)return false;c.materials+=2;c.deliveries++;c.lastSupply=this.age;c.supply=null;this.rememberLife(id,"project","Entregué madera en el almacén","craft",3);this.know(id,"Recolección y almacenamiento de madera");this.emit("milestone",{description:id+" entregó dos unidades de material al almacén"});return true;}
@@ -1039,6 +1101,6 @@
  }
  function pageText(text,limit=150){const words=String(text||"").trim().split(/\s+/).filter(Boolean),out=[];let page="";for(let word of words){while(word.length>limit){if(page){out.push(page);page="";}out.push(word.slice(0,limit));word=word.slice(limit);}if(!word)continue;if(page&&page.length+word.length+1>limit){out.push(page);page="";}page+=(page?" ":"")+word;}if(page)out.push(page);return out;}
  function smooth(current,target,dt,k=9){return current+(target-current)*(1-Math.exp(-k*Math.max(0,dt)));}
- const api={World,facilities,shelterModules,decorGoods,DAY_SECONDS,NEED_RATE,intent,mention,places,rooms,trees,objects,farmPlaces,farmObjects,socialPlaces,communityProjects,projects,obstacles,route,clear,BOUNDS,labels,pageText,smooth,GAIT,angleDelta};
+ const api={World,facilities,modularDesigns,modularLots,shelterModules,decorGoods,DAY_SECONDS,NEED_RATE,intent,mention,places,rooms,trees,objects,farmPlaces,farmObjects,socialPlaces,communityProjects,projects,obstacles,route,clear,BOUNDS,labels,pageText,smooth,GAIT,angleDelta};
  if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.NpcIntWorld=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
