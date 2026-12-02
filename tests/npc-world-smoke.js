@@ -271,3 +271,15 @@ const rain=new W.World(()=>.5);rain.society.enabled=true;rain.age=100;rain.farm.
 const tired=new W.World();tired.society.enabled=true;tired.needs.hunger=.95;tired.tickSociety(100,{busy:true});assert.ok(tired.lifeMind("nia").health<1);assert.ok(tired.lifeMind("nia").stress>.15);
 console.log("Market conservation, separate knowledge, addressed dialogue, physical suggestions, climate and wellbeing OK");
 }
+
+{
+const market=new W.World(()=>.5);market.society.enabled=true;market.communityEnabled=true;market.farmEnabled=true;market.society.treasury=10;market.society.market.art=1;market.lifeMind("nia").skills.craft=9;market.lifeMind("nia").credits=10;
+assert.equal(market.marketPrice("art"),5);const order=market.openOrder();assert.equal(order.actor,"nia");assert.equal(order.good,"art");assert.equal(market.openOrder(),null);assert.ok(!market.fulfillOrder("nia",order.id));
+const workshop=W.places.find(p=>p.id==="taller");market.position={x:workshop.x,z:workshop.z};assert.ok(market.fulfillOrder("nia",order.id));assert.equal(market.society.treasury,8);assert.equal(market.society.materials,7);assert.equal(market.society.market.art,2);assert.equal(market.lifeMind("nia").credits,12);assert.equal(market.marketPrice("art"),4);assert.ok(!market.fulfillOrder("nia",order.id));
+assert.ok(market.buyStock("nia","art"));market.lifeMind("luma").credits=9;const total=market.lifeMind("nia").credits+market.lifeMind("luma").credits;assert.ok(!market.tradeGoods("nia","luma","art",3));
+market.position={x:0,z:0};market.residents[0].position={x:1,z:0};assert.ok(market.tradeGoods("nia","luma","art",3));assert.equal(market.lifeMind("nia").stock.art,0);assert.equal(market.lifeMind("luma").stock.art,1);assert.equal(market.lifeMind("nia").credits+market.lifeMind("luma").credits,total);assert.equal(market.society.trades,1);assert.ok(!market.tradeGoods("nia","luma","art",3));
+const home=W.places.find(p=>p.id==="lumaHome");market.residents[0].position={x:home.x,z:home.z};const cash=market.lifeMind("luma").credits;assert.ok(market.installDecor("luma","art"));assert.equal(market.lifeMind("luma").credits,cash);assert.equal(market.lifeMind("luma").stock.art,0);
+const restoreMarket=new W.World();assert.ok(restoreMarket.restore(JSON.parse(JSON.stringify(market.save()))));assert.equal(restoreMarket.society.orders[0].status,"done");assert.equal(restoreMarket.society.trades,1);assert.equal(restoreMarket.society.materials,7);
+const blocked=new W.World(()=>.5);blocked.avoidanceEnabled=true;blocked.siteMemory.centro={observations:1,lastSeen:0};blocked.siteMemory.jardin={observations:1,lastSeen:0};blocked.deferSite("nia","centro");assert.ok(!blocked.proposeGoals({available:["walk","observe","rest"]}).some(g=>g.key.startsWith("compare:")&&g.key.includes("centro")));
+console.log("Supply orders, wages, peer trade conservation, ownership, restore and blocked comparison OK");
+}
